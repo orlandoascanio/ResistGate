@@ -134,7 +134,7 @@ function addBlockedSite() {
                     loadBlockedSites();
                     showMessage('Site added to ResistGate.', 'success');
                 } else {
-                    showMessage('Unable to add site. Try again.', 'error');
+                    showMessage(updateResponse?.error || 'Unable to add site. Try again.', 'error');
                 }
             });
         } else {
@@ -756,6 +756,7 @@ function showOutcomeTap(domain) {
 
 if (typeof globalThis !== 'undefined') {
     globalThis.__RESISTGATE_POPUP_TEST_HOOKS__ = {
+        addBlockedSite,
         getDomainToBlock,
         normalizeDomainInput,
         getDisplayDomain,

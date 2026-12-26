@@ -79,6 +79,7 @@ function createPopupDomHarness() {
     document: {
       addEventListener: () => {},
       createElement: makeElement,
+      container,
       getElementById: (id) => elements[id] || makeElement(),
       querySelector: (selector) => selector === '.container' ? container : null,
       querySelectorAll: () => []
@@ -639,6 +640,24 @@ describe('Options settings helpers', () => {
     pendingCallbacks.shift()({ success: true, access: [] });
     expect(section.classList.contains('hidden')).toBe(true);
     expect(clearedIntervals.length).toBeGreaterThan(0);
+  });
+
+  it('says why a site could not be added from the popup', async () => {
+    const dom = createPopupDomHarness();
+    const input = dom.elements['new-blocked-site'] = dom.makeElement();
+    input.value = 'reddit.com';
+    const env = createChromeMock();
+    env.chrome.runtime.sendMessage = (request, callback) => callback(request.action === 'getSettings'
+      ? { success: true, settings: { blocklist: [] } }
+      : { success: false, error: 'Strict Mode is active.' });
+    const context = await loadScriptInVm('popup/popup.js', {
+      ...createBrowserLikeGlobals(),
+      chrome: env.chrome,
+      document: dom.document
+    });
+
+    context.__RESISTGATE_POPUP_TEST_HOOKS__.addBlockedSite();
+    expect(dom.document.container.children[0].textContent).toBe('Strict Mode is active.');
   });
 
   it('retains active access after a failed re-block and refreshes expired rows', async () => {

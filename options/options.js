@@ -1293,7 +1293,7 @@ function undoRemoveBlockedSite(entry) {
         loadBlockedSites(settings.blocklist);
         showMessage(`${entry.urlPattern} restored.`, 'success');
       } else {
-        showMessage('Unable to restore site. Try again.', 'error');
+        showMessage(updateResponse?.error || 'Unable to restore site. Try again.', 'error');
       }
     });
   });
