@@ -95,6 +95,16 @@ describe('Feature Matrix Coverage', () => {
       expect(hooks.isWithinSimpleSchedule(schedule, mondayLate.getTime())).toBe(true);
     });
 
+    it('runs an overnight window into the morning after the chosen day', () => {
+      const at = (value) => new Date(value).getTime();
+      const friday = { enabled: true, days: [5], startTime: '22:00', endTime: '06:00' };
+      expect(hooks.isWithinSimpleSchedule(friday, at('2026-03-06T23:00:00'))).toBe(true);
+      expect(hooks.isWithinSimpleSchedule(friday, at('2026-03-07T02:00:00'))).toBe(true);
+      expect(hooks.isWithinSimpleSchedule(friday, at('2026-03-07T06:00:00'))).toBe(false);
+      expect(hooks.isWithinSimpleSchedule(friday, at('2026-03-06T02:00:00'))).toBe(false);
+      expect(hooks.isWithinSimpleSchedule(friday, at('2026-03-07T23:00:00'))).toBe(false);
+    });
+
     it('finds the next schedule start or end, today or tomorrow', () => {
       const at = (value) => new Date(value).getTime();
       const schedule = { enabled: true, days: [1], startTime: '09:00', endTime: '17:30' };

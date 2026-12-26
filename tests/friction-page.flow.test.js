@@ -749,6 +749,12 @@ describe('Friction page flow logic', () => {
     expect(hooks.findBlocklistEntry('e.com', [{ urlPattern: 'youtube.com' }])).toBeNull();
   });
 
+  it('reads an overnight Strict Mode window the way the background does', () => {
+    const friday = { enabled: true, days: [5], startTime: '22:00', endTime: '06:00' };
+    expect(hooks.isWithinSchedule(friday, new Date('2026-03-07T02:00:00').getTime())).toBe(true);
+    expect(hooks.isWithinSchedule(friday, new Date('2026-03-06T02:00:00').getTime())).toBe(false);
+  });
+
   it('says an access condition makes the site free later, not that it is closed now', () => {
     const at9am = new Date(2026, 8, 18, 9, 0);
     const timeCopy = hooks.getBundlePanelCopy(

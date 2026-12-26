@@ -1812,10 +1812,6 @@ function isWithinSchedule(schedule, timestamp) {
     : [1, 2, 3, 4, 5];
 
   const now = new Date(timestamp);
-  if (!days.includes(now.getDay())) {
-    return false;
-  }
-
   const [startHours, startMinutes] = (schedule.startTime || '09:00').split(':').map(Number);
   const [endHours, endMinutes] = (schedule.endTime || '17:00').split(':').map(Number);
 
@@ -1823,15 +1819,17 @@ function isWithinSchedule(schedule, timestamp) {
   const startTotal = (startHours * 60) + startMinutes;
   const endTotal = (endHours * 60) + endMinutes;
 
-  if (startTotal === endTotal) {
-    return true;
+  if (startTotal > endTotal) {
+    const previousDay = (now.getDay() + 6) % 7;
+    return (days.includes(now.getDay()) && currentMinutes >= startTotal)
+      || (days.includes(previousDay) && currentMinutes < endTotal);
   }
 
-  if (startTotal < endTotal) {
-    return currentMinutes >= startTotal && currentMinutes < endTotal;
+  if (!days.includes(now.getDay())) {
+    return false;
   }
 
-  return currentMinutes >= startTotal || currentMinutes < endTotal;
+  return startTotal === endTotal || (currentMinutes >= startTotal && currentMinutes < endTotal);
 }
 
 function showPrecheckError(message) {
@@ -1939,6 +1937,7 @@ if (typeof globalThis !== 'undefined') {
     buildTypingChallengeSegments,
     canUseIntentionPage,
     isIntentionPageEnabled,
+    isWithinSchedule,
     getIntentionPrecheck,
     goBack,
     leaveGate,

@@ -1987,23 +1987,23 @@ function isWithinSimpleSchedule(schedule, timestamp) {
   const days = sanitizeScheduleDays(schedule.days);
   const local = new Date(timestamp);
   const day = local.getDay();
-  if (!days.includes(day)) {
-    return false;
-  }
-
   const minutes = local.getHours() * 60 + local.getMinutes();
   const startMinutes = timeToMinutes(schedule.startTime);
   const endMinutes = timeToMinutes(schedule.endTime);
 
-  if (startMinutes === endMinutes) {
-    return true;
+  if (startMinutes > endMinutes) {
+    // The hours after midnight belong to the day the window started: a Friday night
+    // schedule runs into Saturday morning, not into Friday's own small hours.
+    const previousDay = (day + 6) % 7;
+    return (days.includes(day) && minutes >= startMinutes)
+      || (days.includes(previousDay) && minutes < endMinutes);
   }
 
-  if (startMinutes < endMinutes) {
-    return minutes >= startMinutes && minutes < endMinutes;
+  if (!days.includes(day)) {
+    return false;
   }
 
-  return minutes >= startMinutes || minutes < endMinutes;
+  return startMinutes === endMinutes || (minutes >= startMinutes && minutes < endMinutes);
 }
 
 function sanitizeScheduleDays(days) {
