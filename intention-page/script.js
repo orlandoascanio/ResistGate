@@ -380,13 +380,24 @@ function getPerDomainGoal() {
     return '';
   }
 
-  const hostname = new URL(safeTargetUrl).hostname.replace(/^www\./, '');
-  const entry = (currentSettings?.blocklist || []).find((item) => {
-    const pattern = (item.urlPattern || '').toLowerCase();
-    return hostname.endsWith(pattern) || pattern.endsWith(hostname);
-  });
+  return findBlocklistEntry(new URL(safeTargetUrl).hostname)?.personalGoal?.trim() || '';
+}
 
-  return entry?.personalGoal?.trim() || '';
+// Same matching as the friction page: a pattern covers its own host and its subdomains,
+// never a lookalike, and the most specific pattern wins.
+function findBlocklistEntry(hostname, blocklist = currentSettings?.blocklist) {
+  const host = hostname.toLowerCase().replace(/^www\./, '');
+  let best = null;
+  let bestLength = 0;
+  for (const entry of blocklist || []) {
+    const pattern = String(entry?.urlPattern || '').toLowerCase().replace(/^www\./, '');
+    if (pattern && pattern.length > bestLength && (host === pattern || host.endsWith(`.${pattern}`))) {
+      best = entry;
+      bestLength = pattern.length;
+    }
+  }
+
+  return best;
 }
 
 function isIntentionPageEnabled(settings = currentSettings) {
@@ -449,6 +460,7 @@ if (typeof globalThis !== 'undefined') {
     isIntentionPageEnabled,
     isProBehavioralFrictionActive,
     getPerDomainGoal,
+    findBlocklistEntry,
     handleContinueToChallenge,
     startInPageChallenge,
     updateChallengeState,

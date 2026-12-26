@@ -110,6 +110,28 @@ describe('Intention page pause layer', () => {
     expect(elements['continue-to-challenge'].disabled).toBe(false);
   });
 
+  it('shows a reminder only on the site it was written for', async () => {
+    const { context } = await loadIntentionPage();
+    const hooks = context.__RESISTGATE_INTENTION_TEST_HOOKS__;
+    hooks.__setCurrentSettingsForTest({
+      blocklist: [
+        { id: '1', urlPattern: 'x.com', personalGoal: 'Post, then leave.' },
+        { id: '2', urlPattern: 'netflix.com' },
+        { id: '3', urlPattern: 'google.com', personalGoal: 'Search with a question.' },
+        { id: '4', urlPattern: 'mail.google.com', personalGoal: 'Answer one email.' }
+      ]
+    });
+
+    const goalFor = (url) => {
+      hooks.__setOriginalUrlForTest(url);
+      return hooks.getPerDomainGoal();
+    };
+    expect(goalFor('https://netflix.com')).toBe('');
+    expect(goalFor('https://www.x.com')).toBe('Post, then leave.');
+    expect(goalFor('https://mobile.x.com')).toBe('Post, then leave.');
+    expect(goalFor('https://mail.google.com')).toBe('Answer one email.');
+  });
+
   it('keeps continue disabled until the optional breathing pause completes', async () => {
     const { context, elements, classSets } = await loadIntentionPage();
     const hooks = context.__RESISTGATE_INTENTION_TEST_HOOKS__;
