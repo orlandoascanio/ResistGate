@@ -397,15 +397,16 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         case 'updateSettings': {
           const currentSettings = await getSettings();
           const nextSettings = sanitizeSettings(request.settings || {});
+          const onlyAddsSites = isOnlyAddingSites(currentSettings, nextSettings);
 
-          if (isCommitmentModeActive(currentSettings, Date.now())) {
-            throw new Error('Commitment Mode is active. All settings are locked until it expires.');
+          if (isCommitmentModeActive(currentSettings, Date.now()) && !onlyAddsSites) {
+            throw new Error('Commitment Mode is active. All settings are locked until it expires, but you can still add sites.');
           }
 
-          if (isConfigurationLocked(currentSettings, Date.now())) {
+          if (isConfigurationLocked(currentSettings, Date.now()) && !onlyAddsSites) {
             const isTryingToDisableStrict = currentSettings.proFeatures?.strictModeEnabled === true && nextSettings.proFeatures?.strictModeEnabled === false;
             if (!isTryingToDisableStrict) {
-              throw new Error('Strict Mode is active. Configuration is locked during this focus window.');
+              throw new Error('Strict Mode is active. Configuration is locked during this focus window, but you can still add sites.');
             }
 
             // Only allow changing strictModeEnabled
@@ -1831,6 +1832,14 @@ function isStrictFocusActive(settings, now) {
 
 function isConfigurationLocked(settings, now) {
   return isStrictFocusActive(settings, now);
+}
+
+// Blocking more is always allowed. Anything else in the same save keeps the lock in force.
+function isOnlyAddingSites(currentSettings, nextSettings) {
+  const currentDomains = new Set(currentSettings.blocklist.map((entry) => entry.urlPattern));
+  const kept = nextSettings.blocklist.filter((entry) => currentDomains.has(entry.urlPattern));
+  return kept.length < nextSettings.blocklist.length &&
+    JSON.stringify({ ...nextSettings, blocklist: kept }) === JSON.stringify(currentSettings);
 }
 
 function isEarnAccessActive(settings) {

@@ -301,6 +301,42 @@ describe('ResistGate background integration', () => {
     expect(lockedRes.error).toContain('Strict Mode is active');
   });
 
+  it('lets sites be added, and nothing else, while a lock is on', async () => {
+    const settings = (await env.sendMessage({ action: 'getSettings' })).settings;
+    settings.blocklist = [{ id: '1', urlPattern: 'reddit.com', createdAt: 1 }];
+    settings.proFeatures.strictModeEnabled = true;
+    await env.sendMessage({ action: 'updateSettings', settings });
+
+    const save = async (change) => {
+      const next = (await env.sendMessage({ action: 'getSettings' })).settings;
+      change(next);
+      return env.sendMessage({ action: 'updateSettings', settings: next });
+    };
+    const blocked = () => env.storageData.settings.blocklist.map((entry) => entry.urlPattern);
+
+    expect((await save((next) => { next.blocklist.push({ id: '2', urlPattern: 'x.com' }); })).success).toBe(true);
+    expect(blocked()).toEqual(['reddit.com', 'x.com']);
+
+    await env.sendMessage({ action: 'activateCommitmentMode', durationHours: 1 });
+    expect((await save((next) => { next.blocklist.push({ id: '3', urlPattern: 'tiktok.com' }); })).success).toBe(true);
+    expect((await env.chrome.declarativeNetRequest.getSessionRules()).some((rule) => (
+      rule.condition.urlFilter.includes('tiktok.com')
+    ))).toBe(true);
+
+    const refused = [
+      (next) => { next.blocklist = [{ id: '4', urlPattern: 'netflix.com' }]; },
+      (next) => { next.blocklist.push({ id: '4', urlPattern: 'netflix.com' }); next.defaultAccessDuration = 60; },
+      (next) => {
+        next.blocklist[0].temptationBundle = { enabled: true, conditionType: 'time_of_day', afterTime: '00:00' };
+        next.blocklist.push({ id: '4', urlPattern: 'netflix.com' });
+      }
+    ];
+    for (const change of refused) {
+      expect((await save(change)).error).toContain('Commitment Mode is active');
+    }
+    expect(blocked()).toEqual(['reddit.com', 'x.com', 'tiktok.com']);
+  });
+
   it('applies strict mode disable cooldown before turning off', async () => {
     const settings = (await env.sendMessage({ action: 'getSettings' })).settings;
     settings.proFeatures.strictModeEnabled = true;
