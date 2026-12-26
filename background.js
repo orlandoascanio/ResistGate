@@ -442,7 +442,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
               success: false,
               cooldownPending: true,
               remainingSeconds: transition.remainingSeconds,
-              error: `Strict Mode disable is cooling down. Wait ${transition.remainingSeconds}s, then save again to confirm.`
+              error: `Strict Mode is still on. Wait ${transition.remainingSeconds}s, then switch it off again to confirm.`
             });
             return;
           }

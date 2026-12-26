@@ -335,6 +335,16 @@ describe('ResistGate background integration', () => {
     expect(blocked()).toEqual(['reddit.com', 'x.com', 'tiktok.com']);
   });
 
+  it('says how to finish turning Strict Mode off', async () => {
+    const settings = (await env.sendMessage({ action: 'getSettings' })).settings;
+    settings.proFeatures.strictModeEnabled = true;
+    await env.sendMessage({ action: 'updateSettings', settings });
+
+    settings.proFeatures.strictModeEnabled = false;
+    const response = await env.sendMessage({ action: 'updateSettings', settings });
+    expect(response.error).toBe('Strict Mode is still on. Wait 30s, then switch it off again to confirm.');
+  });
+
   it('applies strict mode disable cooldown before turning off', async () => {
     const settings = (await env.sendMessage({ action: 'getSettings' })).settings;
     settings.proFeatures.strictModeEnabled = true;
