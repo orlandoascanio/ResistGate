@@ -402,6 +402,16 @@ describe('Options settings helpers', () => {
     expect(hooks.describeScheduleWindow('08:00', '08:00')).toBe('all day');
   });
 
+  it('shades the hours a schedule covers, across midnight and on the half hour', async () => {
+    const hooks = await loadHooks();
+    const shaded = (startTime, endTime) => Array.from({ length: 24 }, (unused, hour) => hour)
+      .filter((hour) => hooks.isHourScheduled(hour, { enabled: true, startTime, endTime }));
+    expect(shaded('09:00', '12:30')).toEqual([9, 10, 11, 12]);
+    expect(shaded('22:00', '02:00')).toEqual([0, 1, 22, 23]);
+    expect(shaded('08:00', '08:00')).toHaveLength(24);
+    expect(hooks.isHourScheduled(10, { enabled: false })).toBe(false);
+  });
+
   it('formats the free Today strip', async () => {
     const hooks = await loadHooks();
     expect(hooks.formatTodaySummary({ blockedToday: 0, topDomains: [] }))

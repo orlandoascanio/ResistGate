@@ -2105,6 +2105,23 @@ function formatHourLabel(hour) {
   return `${normalized % 12 === 0 ? 12 : normalized % 12}${suffix}`;
 }
 
+function isHourScheduled(hour, scheduleWindow) {
+  if (scheduleWindow?.enabled !== true) {
+    return false;
+  }
+
+  const [start, end] = [scheduleWindow.startTime, scheduleWindow.endTime].map((time) => {
+    const [hours, minutes] = String(time).split(':').map(Number);
+    return hours + minutes / 60;
+  });
+  if (start === end) {
+    return true;
+  }
+  return start < end
+    ? hour + 1 > start && hour < end
+    : hour + 1 > start || hour < end;
+}
+
 function renderUrgeChart(container, hours, peak, scheduleWindow) {
   container.innerHTML = '';
   const total = hours.reduce((sum, entry) => sum + (Number(entry.count) || 0), 0);
@@ -2138,9 +2155,7 @@ function renderUrgeChart(container, hours, peak, scheduleWindow) {
     if (peak && entry.hour >= peak.startHour && entry.hour < peak.endHour) {
       col.classList.add('is-peak');
     }
-    if (scheduleWindow?.enabled
-      && entry.hour >= scheduleWindow.startHour
-      && entry.hour < scheduleWindow.endHour) {
+    if (isHourScheduled(entry.hour, scheduleWindow)) {
       col.classList.add('is-scheduled');
     }
 
@@ -2166,7 +2181,7 @@ function renderUrgeChart(container, hours, peak, scheduleWindow) {
   if (scheduleWindow?.enabled) {
     const legend = document.createElement('p');
     legend.className = 'urge-legend';
-    legend.textContent = `Shaded hours are covered by your schedule (${formatHourLabel(scheduleWindow.startHour)}–${formatHourLabel(scheduleWindow.endHour)}).`;
+    legend.textContent = `Shaded hours are covered by your schedule: ${describeScheduleWindow(scheduleWindow.startTime, scheduleWindow.endTime)}.`;
     container.appendChild(legend);
   }
 }
@@ -2514,6 +2529,7 @@ if (typeof globalThis !== 'undefined') {
     getNumberFieldError,
     getScheduleError,
     describeScheduleWindow,
+    isHourScheduled,
     formatTodaySummary,
     buildSettingsExport,
     parseSettingsImport,

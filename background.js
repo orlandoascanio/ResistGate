@@ -2413,6 +2413,49 @@ function formatHourLabel(hour) {
   return `${display}${suffix}`;
 }
 
+function formatClockLabel(timeString) {
+  const minutes = timeToMinutes(timeString);
+  const label = formatHourLabel(Math.floor(minutes / 60));
+  return minutes % 60 === 0 ? label : `${label.slice(0, -2)}:${String(minutes % 60).padStart(2, '0')}${label.slice(-2)}`;
+}
+
+// Start and end times that keep every hour the schedule already blocks and also cover the
+// peak window, or null when it is covered. An hour the schedule touches counts as covered.
+function widenScheduleToCover(schedule, peak) {
+  const start = timeToMinutes(schedule.startTime);
+  const end = timeToMinutes(schedule.endTime);
+  const peakStart = peak.startHour * 60;
+  const peakEnd = peak.endHour * 60;
+  const toTime = (minutes) => (minutes >= 24 * 60
+    ? '23:59'
+    : `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`);
+
+  if (start < end) {
+    if (peakStart > start - 60 && peakEnd < end + 60) {
+      return null;
+    }
+    return { startTime: toTime(Math.min(start, peakStart)), endTime: toTime(Math.max(end, peakEnd)) };
+  }
+
+  // Overnight: only the daytime gap between end and start is open. Close it from the nearer side.
+  const gapStart = Math.ceil(end / 60) * 60;
+  const gapEnd = Math.floor(start / 60) * 60;
+  const uncoveredStart = Math.max(peakStart, gapStart);
+  const uncoveredEnd = Math.min(peakEnd, gapEnd);
+  if (start === end || uncoveredStart >= uncoveredEnd) {
+    return null;
+  }
+
+  // Equal times would mean "all day" on the chosen days and drop the last morning, so a gap
+  // that closes completely stops one minute short instead.
+  if (uncoveredStart <= gapStart && uncoveredEnd >= gapEnd) {
+    return { startTime: schedule.startTime, endTime: toTime(start - 1), allDay: true };
+  }
+  return uncoveredEnd - gapStart <= gapEnd - uncoveredStart
+    ? { startTime: schedule.startTime, endTime: toTime(uncoveredEnd) }
+    : { startTime: toTime(uncoveredStart), endTime: schedule.endTime };
+}
+
 /**
  * One concrete change the user can apply from the weekly review.
  *
@@ -2425,21 +2468,16 @@ function buildWeeklyRecommendation({ settings, peakUrgeWindow, siteHoldRates, ov
   const schedule = getScheduleWindowMeta(settings);
 
   if (peakUrgeWindow && schedule.enabled) {
-    const uncovered = peakUrgeWindow.startHour < schedule.startHour
-      || peakUrgeWindow.endHour > schedule.endHour;
-    if (uncovered) {
-      const startHour = Math.min(schedule.startHour, peakUrgeWindow.startHour);
-      const endHour = Math.max(schedule.endHour, peakUrgeWindow.endHour);
+    const wider = widenScheduleToCover(schedule, peakUrgeWindow);
+    if (wider) {
       return {
         id: 'extend-schedule',
         title: `Your urges peak at ${formatHourLabel(peakUrgeWindow.startHour)}–${formatHourLabel(peakUrgeWindow.endHour)}, outside your blocking hours.`,
-        detail: `${peakUrgeWindow.count} of this week's attempts landed there, while your schedule only blocks ${formatHourLabel(schedule.startHour)}–${formatHourLabel(schedule.endHour)}.`,
-        actionLabel: `Extend schedule to ${formatHourLabel(startHour)}–${formatHourLabel(endHour)}`,
-        action: {
-          type: 'extend-schedule',
-          startTime: `${String(startHour).padStart(2, '0')}:00`,
-          endTime: endHour >= 24 ? '23:59' : `${String(endHour).padStart(2, '0')}:00`
-        }
+        detail: `${peakUrgeWindow.count} of this week's attempts landed there, while your schedule only blocks ${formatClockLabel(schedule.startTime)}–${formatClockLabel(schedule.endTime)}.`,
+        actionLabel: wider.allDay
+          ? 'Extend schedule to all day'
+          : `Extend schedule to ${formatClockLabel(wider.startTime)}–${formatClockLabel(wider.endTime)}`,
+        action: { type: 'extend-schedule', startTime: wider.startTime, endTime: wider.endTime }
       };
     }
   }

@@ -642,6 +642,33 @@ describe('ResistGate background integration', () => {
     expect(scheduleOn.action).toEqual({ type: 'extend-schedule', startTime: '09:00', endTime: '23:00' });
   });
 
+  it('only ever widens the schedule it recommends changing', () => {
+    const recommend = (startTime, endTime, startHour) => hooks.buildWeeklyRecommendation({
+      settings: {
+        freeExperience: { schedule: { enabled: true, startTime, endTime }, manualOverrideDelaySeconds: 15 },
+        challengeTypes: { typing: { level: 'hard' } }
+      },
+      peakUrgeWindow: { startHour, endHour: startHour + 3, count: 12, share: 60 },
+      siteHoldRates: [],
+      overrides: 0
+    });
+
+    // A half hour at the edge survives.
+    expect(recommend('09:00', '17:30', 7).action).toMatchObject({ startTime: '07:00', endTime: '17:30' });
+    expect(recommend('09:00', '17:30', 7).detail).toContain('9am–5:30pm');
+
+    // Overnight: the peak is already blocked, or the window grows from the nearer end.
+    expect(recommend('22:00', '06:00', 0)).toBeNull();
+    expect(recommend('22:00', '06:00', 21).action).toMatchObject({ startTime: '21:00', endTime: '06:00' });
+    expect(recommend('22:00', '06:00', 6).action).toMatchObject({ startTime: '22:00', endTime: '09:00' });
+    expect(recommend('22:00', '06:00', 18).action).toMatchObject({ startTime: '18:00', endTime: '06:00' });
+    expect(recommend('10:00', '08:00', 8)).toMatchObject({
+      actionLabel: 'Extend schedule to all day',
+      action: { startTime: '10:00', endTime: '09:59' }
+    });
+    expect(recommend('09:00', '09:00', 14)).toBeNull();
+  });
+
   it('shuts every blocked site during Commitment Mode, whatever would normally open it', async () => {
     const settings = (await env.sendMessage({ action: 'getSettings' })).settings;
     settings.blocklist = [
