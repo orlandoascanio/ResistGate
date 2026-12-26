@@ -203,7 +203,7 @@ function completeChallenge() {
 
   const safeTargetUrl = getSafeTargetUrl(currentOriginalUrl);
   if (!safeTargetUrl) {
-    alert('Invalid destination URL.');
+    document.getElementById('typing-error').textContent = 'This destination is not a valid web address.';
     return;
   }
 
@@ -234,7 +234,8 @@ function completeChallenge() {
 
     submitButton.disabled = false;
     submitButton.textContent = 'Grant access';
-    alert(response?.error || 'ResistGate could not grant access. Please try again.');
+    document.getElementById('typing-error').textContent =
+      response?.error || 'ResistGate could not grant access. Please try again.';
   });
 }
 

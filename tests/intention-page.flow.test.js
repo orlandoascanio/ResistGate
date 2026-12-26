@@ -149,6 +149,18 @@ describe('Intention page pause layer', () => {
     }
   });
 
+  it('shows why access was refused on the page', async () => {
+    const { context, elements } = await loadIntentionPage({
+      chromeRuntime: { sendMessage: (request, callback) => callback({ success: false, error: 'Commitment Mode is active.' }) }
+    });
+    const hooks = context.__RESISTGATE_INTENTION_TEST_HOOKS__;
+    hooks.__setOriginalUrlForTest('https://reddit.com');
+    hooks.completeChallenge();
+
+    expect(elements['typing-error'].textContent).toBe('Commitment Mode is active.');
+    expect(elements['submit-challenge'].disabled).toBe(false);
+  });
+
   it('refuses text that is pasted, dropped or autocorrected into the challenge', async () => {
     const { context, elements } = await loadIntentionPage();
     context.document.listeners.DOMContentLoaded();
