@@ -1947,15 +1947,15 @@ function renderTrendChart(container, points) {
 function renderAnalyticsDashboard(dashboard) {
   const blockedAttempts = Number(dashboard?.totals?.blockedAttempts) || 0;
   const overrides = Number(dashboard?.totals?.overrides) || 0;
-  const strictMinutes = Number(dashboard?.totals?.strictSessionMinutes) || 0;
+  const accessMinutes = Number(dashboard?.totals?.accessMinutes) || 0;
 
   document.getElementById('blocked-attempts-value').textContent = `${blockedAttempts}`;
   document.getElementById('overrides-value').textContent = `${overrides}`;
-  document.getElementById('strict-session-minutes-value').textContent = `${strictMinutes} min`;
+  document.getElementById('access-minutes-value').textContent = `${accessMinutes} min`;
   document.getElementById('analytics-period-value').textContent = dashboard.periodLabel || '--';
   document.getElementById('blocked-attempts-insight').textContent = getBlockedAttemptsInsight(blockedAttempts);
   document.getElementById('overrides-insight').textContent = getOverridesInsight(overrides);
-  document.getElementById('strict-session-insight').textContent = getStrictSessionInsight(strictMinutes);
+  document.getElementById('access-minutes-insight').textContent = getAccessMinutesInsight(accessMinutes);
 
   const overridesCard = document.getElementById('metric-card-overrides');
   if (overridesCard) {
@@ -1964,10 +1964,11 @@ function renderAnalyticsDashboard(dashboard) {
     else if (overrides <= 2) overridesCard.classList.add('state-ok');
   }
 
-  const strictCard = document.getElementById('metric-card-strict');
-  if (strictCard) {
-    strictCard.classList.remove('state-warn', 'state-ok');
-    if (strictMinutes >= 60) strictCard.classList.add('state-ok');
+  const accessCard = document.getElementById('metric-card-access');
+  if (accessCard) {
+    accessCard.classList.remove('state-warn', 'state-ok');
+    if (accessMinutes >= 300) accessCard.classList.add('state-warn');
+    else if (accessMinutes < 60) accessCard.classList.add('state-ok');
   }
 
   renderDomainBars(
@@ -2012,20 +2013,17 @@ function getOverridesInsight(value) {
   return 'Perfect week — no overrides needed.';
 }
 
-function getStrictSessionInsight(value) {
+function getAccessMinutesInsight(value) {
   if (value >= 300) {
-    return 'Exceptional. Over 5 hours of protected focus time.';
-  }
-  if (value >= 180) {
-    return 'Strong commitment. 3+ hours of deep work.';
+    return 'Over 5 hours of access. Try a shorter access window.';
   }
   if (value >= 60) {
-    return 'Building the habit. Aim for longer sessions next week.';
+    return 'It adds up. Pick the shortest window that fits the task.';
   }
   if (value >= 1) {
-    return 'Good start. Consider scheduling longer blocks.';
+    return 'Under an hour of access.';
   }
-  return 'No strict sessions yet — try enabling schedule-based blocking.';
+  return 'No blocked site was opened.';
 }
 
 function loadWeeklyReport() {
@@ -2512,7 +2510,7 @@ if (typeof globalThis !== 'undefined') {
   globalThis.__RESISTGATE_OPTIONS_TEST_HOOKS__ = {
     getBlockedAttemptsInsight,
     getOverridesInsight,
-    getStrictSessionInsight,
+    getAccessMinutesInsight,
     sanitizeChallengeLevel,
     getTypingChallengeLevel,
     sanitizePreset,

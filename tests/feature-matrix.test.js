@@ -374,7 +374,7 @@ describe('Feature Matrix Coverage', () => {
   });
 
   describe('Analytics Dashboard', () => {
-    it('computes blocked attempts, overrides, and strict session minutes', async () => {
+    it('computes blocked attempts, overrides, and access minutes', async () => {
       const now = Date.now();
       const dayMs = 24 * 60 * 60 * 1000;
       env.storageData.analytics = {
@@ -389,6 +389,13 @@ describe('Feature Matrix Coverage', () => {
             method: 'challenge',
             durationMinutes: 25,
             strictSessionActive: true
+          },
+          {
+            type: 'access_granted',
+            timestamp: now - dayMs,
+            domain: 'youtube.com',
+            method: 'manualOverride',
+            durationMinutes: 10
           }
         ]
       };
@@ -398,6 +405,7 @@ describe('Feature Matrix Coverage', () => {
       expect(res.dashboard.totals.blockedAttempts).toBe(2);
       expect(res.dashboard.totals.overrides).toBe(1);
       expect(res.dashboard.totals.strictSessionMinutes).toBe(25);
+      expect(res.dashboard.totals.accessMinutes).toBe(35);
     });
 
     it('returns top blocked domains sorted and limited to 5', async () => {

@@ -524,7 +524,8 @@ describe('Options settings helpers', () => {
     expect(hooks.getBlockedAttemptsInsight(30)).toBe('High distraction pressure — your blocker is working hard.');
     expect(hooks.getBlockedAttemptsInsight(0)).toBe('No interruptions. Your focus game is strong.');
     expect(hooks.getOverridesInsight(8)).toBe('More overrides than ideal. What patterns do you notice?');
-    expect(hooks.getStrictSessionInsight(180)).toBe('Strong commitment. 3+ hours of deep work.');
+    expect(hooks.getAccessMinutesInsight(0)).toBe('No blocked site was opened.');
+    expect(hooks.getAccessMinutesInsight(320)).toContain('Try a shorter access window');
     expect(hooks.sanitizePreset('strict')).toBe('strict');
     expect(hooks.sanitizePreset('unknown')).toBe('balanced');
     expect(hooks.formatBundleSummary({ enabled: true, conditionType: 'time_of_day', afterTime: '17:00' })).toBe('Opens after 5:00 PM');

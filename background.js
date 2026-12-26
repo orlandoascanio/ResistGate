@@ -2246,13 +2246,18 @@ async function getAnalyticsDashboard() {
     0
   );
 
+  const accessMinutes = weeklyEvents
+    .filter((event) => event.type === 'access_granted')
+    .reduce((sum, event) => sum + positiveInt(event.durationMinutes, 0), 0);
+
   return {
     generatedAt: now,
     periodLabel: formatPeriodLabel(last7Days[0].startMs, last7Days[last7Days.length - 1].startMs),
     totals: {
       blockedAttempts: blockedEvents.length,
       overrides: overrideEvents.length,
-      strictSessionMinutes
+      strictSessionMinutes,
+      accessMinutes
     },
     topBlockedDomains,
     overrideFrequencyTrend
