@@ -101,10 +101,10 @@ function renderIntentionPage() {
   const personalGoalDisplay = document.getElementById('personal-goal-display');
   const breathingExercise = document.getElementById('breathing-exercise');
 
-  personalGoalDisplay.textContent = goal || 'You blocked this for a reason.';
+  personalGoalDisplay.textContent = goal || getSharedReminder() || 'You blocked this for a reason.';
   renderProIntentPrompt();
 
-  if (intentionPage.showBreathingExercise === true) {
+  if (intentionPage.showBreathingExercise === true || getTimedWaitSeconds() > 0) {
     breathingPauseComplete = false;
     breathingExercise.classList.remove('hidden');
     startBreathingCountdown();
@@ -115,6 +115,19 @@ function renderIntentionPage() {
   }
 
   updateDecisionState();
+}
+
+// The countdown and reminder from Stronger Locks apply here too, not only on the full challenge page.
+function getTimedWaitSeconds() {
+  const friction = currentSettings?.proFeatures?.behavioralFriction || {};
+  return friction.enabled === true && friction.timedWaitEnabled === true
+    ? Number(friction.timedWaitSeconds) || 20
+    : 0;
+}
+
+function getSharedReminder() {
+  const friction = currentSettings?.proFeatures?.behavioralFriction || {};
+  return friction.enabled === true ? String(friction.customChallengePrompt || '').trim() : '';
 }
 
 function renderProIntentPrompt() {
@@ -486,9 +499,12 @@ function startBreathingCountdown() {
 
   stopBreathingCountdown();
 
-  let remaining = BREATHING_COUNTDOWN_SECONDS;
+  const breathingSeconds = currentSettings?.proFeatures?.intentionPage?.showBreathingExercise === true
+    ? BREATHING_COUNTDOWN_SECONDS
+    : 0;
+  let remaining = Math.max(breathingSeconds, getTimedWaitSeconds()) || BREATHING_COUNTDOWN_SECONDS;
   countEl.textContent = remaining;
-  phaseLabelEl.textContent = 'Take 10 seconds.';
+  phaseLabelEl.textContent = `Take ${remaining} seconds.`;
 
   breathingCountdownInterval = setInterval(function () {
     remaining -= 1;

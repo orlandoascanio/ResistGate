@@ -191,6 +191,35 @@ describe('Intention page pause layer', () => {
     }
   });
 
+  it('applies the countdown and reminder set in Stronger Locks', async () => {
+    let tick;
+    const { context, elements, classSets } = await loadIntentionPage({
+      globals: { setInterval: (callback) => { tick = callback; return 1; }, clearInterval: () => {} }
+    });
+    const hooks = context.__RESISTGATE_INTENTION_TEST_HOOKS__;
+    hooks.__setCurrentSettingsForTest({
+      proFeatures: {
+        intentionPage: { enabled: true, showBreathingExercise: false },
+        behavioralFriction: {
+          enabled: true,
+          requireTaskIntent: false,
+          timedWaitEnabled: true,
+          timedWaitSeconds: 20,
+          customChallengePrompt: 'Ten minutes, not two hours.'
+        }
+      }
+    });
+
+    hooks.renderIntentionPage();
+    expect(elements['personal-goal-display'].textContent).toBe('Ten minutes, not two hours.');
+    expect(classSets['breathing-exercise'].has('hidden')).toBe(false);
+    expect(elements['breathing-phase-label'].textContent).toBe('Take 20 seconds.');
+    for (let second = 0; second < 19; second++) tick();
+    expect(elements['continue-to-challenge'].disabled).toBe(true);
+    tick();
+    expect(elements['continue-to-challenge'].disabled).toBe(false);
+  });
+
   it('refuses text that is pasted, dropped or autocorrected into the challenge', async () => {
     const { context, elements } = await loadIntentionPage();
     context.document.listeners.DOMContentLoaded();
