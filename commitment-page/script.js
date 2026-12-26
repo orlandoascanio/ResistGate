@@ -33,12 +33,20 @@ function renderBlockedSite() {
 function loadCommitmentStatus() {
   chrome.runtime.sendMessage({ action: 'getCommitmentModeStatus' }, function (response) {
     if (response && response.success && response.status?.active) {
+      recordBlockedVisit();
       startCountdown(response.status.expiresAt, response.status.remainingSeconds);
     } else {
       // Commitment mode is no longer active — let the user know they can close this tab
       showExpiredState();
     }
   });
+}
+
+function recordBlockedVisit() {
+  const safeUrl = getSafeTargetUrl(currentOriginalUrl);
+  if (safeUrl) {
+    chrome.runtime.sendMessage({ action: 'recordBlockedVisit', urlPattern: new URL(safeUrl).hostname });
+  }
 }
 
 function startCountdown(expiresAt, initialRemaining) {

@@ -588,6 +588,34 @@ describe('Options settings helpers', () => {
     expect(hooks.formatTimeLabel('22:05')).toBe('10:05 PM');
   });
 
+  it('counts a visit that Commitment Mode turned away', async () => {
+    const requests = [];
+    let onReady;
+    const element = { addEventListener: () => {}, classList: { add: () => {}, remove: () => {} }, style: {} };
+    await loadScriptInVm('commitment-page/script.js', {
+      ...createBrowserLikeGlobals(),
+      document: {
+        addEventListener: (type, handler) => { onReady = handler; },
+        getElementById: () => element,
+        querySelector: () => element
+      },
+      window: { location: { search: '?originalUrl=https%3A%2F%2Freddit.com' }, close: () => {} },
+      chrome: {
+        runtime: {
+          sendMessage: (request, callback) => {
+            requests.push(request);
+            callback?.({ success: true, status: { active: true, expiresAt: Date.now() + 60_000, remainingSeconds: 60 } });
+          }
+        }
+      },
+      setInterval: () => 1,
+      clearInterval: () => {}
+    });
+
+    onReady();
+    expect(requests).toContainEqual({ action: 'recordBlockedVisit', urlPattern: 'reddit.com' });
+  });
+
   it('formats popup blocked-count text cleanly', async () => {
     const env = createChromeMock();
     const globals = createBrowserLikeGlobals();
