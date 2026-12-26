@@ -479,6 +479,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
           };
 
           await saveSettings(settings);
+          await saveTemporaryAccess({});
           chrome.alarms.create(COMMITMENT_ALARM, { when: expiresAt });
           await queueRulesUpdate('activateCommitmentMode');
 
@@ -804,8 +805,11 @@ function buildBlockingRules(settings, blocklist, temporaryAccess, now, workTimer
     return [];
   }
 
+  // Commitment Mode promises that every blocked site stays shut, so nothing that normally
+  // opens one (schedule hours, an access window, an access condition) applies during it.
+  const commitmentActive = isCommitmentModeActive(settings, now);
   const schedule = settings.freeExperience?.schedule;
-  if (schedule?.enabled && !isWithinSimpleSchedule(schedule, now)) {
+  if (!commitmentActive && schedule?.enabled && !isWithinSimpleSchedule(schedule, now)) {
     return [];
   }
 
@@ -821,16 +825,15 @@ function buildBlockingRules(settings, blocklist, temporaryAccess, now, workTimer
 
     seenDomains.add(domain);
 
-    if (isDomainTemporarilyAccessible(domain, temporaryAccess, now)) {
+    if (!commitmentActive && isDomainTemporarilyAccessible(domain, temporaryAccess, now)) {
       continue;
     }
 
     // Skip the block rule if the temptation bundle condition is already met
-    if (entry.temptationBundle?.enabled && isBundleConditionMet(entry, workTimer ?? {}, now)) {
+    if (!commitmentActive && entry.temptationBundle?.enabled && isBundleConditionMet(entry, workTimer ?? {}, now)) {
       continue;
     }
 
-    const commitmentActive = isCommitmentModeActive(settings, now);
     const intentionPageEnabled = canUseIntentionPage()
       && settings.proFeatures?.intentionPage?.enabled === true;
     const redirectPage = commitmentActive

@@ -642,6 +642,39 @@ describe('ResistGate background integration', () => {
     expect(scheduleOn.action).toEqual({ type: 'extend-schedule', startTime: '09:00', endTime: '23:00' });
   });
 
+  it('shuts every blocked site during Commitment Mode, whatever would normally open it', async () => {
+    const settings = (await env.sendMessage({ action: 'getSettings' })).settings;
+    settings.blocklist = [
+      { id: '1', urlPattern: 'reddit.com' },
+      {
+        id: '2',
+        urlPattern: 'youtube.com',
+        temptationBundle: { enabled: true, conditionType: 'time_of_day', afterTime: '00:00' }
+      }
+    ];
+    settings.freeExperience.schedule = {
+      enabled: true,
+      days: [(new Date().getDay() + 3) % 7],
+      startTime: '09:00',
+      endTime: '10:00'
+    };
+    await env.sendMessage({ action: 'updateSettings', settings });
+    await env.sendMessage({
+      action: 'grantTemporaryAccess',
+      urlPattern: 'reddit.com',
+      duration: 60,
+      meta: { method: 'challenge' }
+    });
+    expect(env.getSessionRules()).toHaveLength(0);
+
+    await env.sendMessage({ action: 'activateCommitmentMode', durationHours: 1 });
+
+    const rules = env.getSessionRules();
+    expect(rules.map((rule) => rule.condition.urlFilter)).toEqual(['||reddit.com^', '||youtube.com^']);
+    expect(rules.every((rule) => rule.action.redirect.url.includes('commitment-page/index.html'))).toBe(true);
+    expect((await env.sendMessage({ action: 'getActiveTemporaryAccess' })).access).toEqual([]);
+  });
+
   it('activates and enforces commitment mode lockout', async () => {
     const settingsObj = (await env.sendMessage({ action: 'getSettings' })).settings;
     settingsObj.blocklist = [{ id: 'c1', urlPattern: 'reddit.com', createdAt: Date.now() }];
