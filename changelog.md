@@ -8,7 +8,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-26
+
+Blocking that holds when it should, and a gate that takes you to the page you asked for.
+
+### Added
+- **"Not now, remind me in 10 min" on the Intention Page.** It was only on the full challenge page.
+- **The Weekly Review shows how many visits served you.** The popup already asked after a visit, but the answer was
+  never saved. The question is also readable in dark mode now.
+- **You can add sites while Strict Mode or Commitment Mode is on.** Everything else stays locked.
+- Arrow keys move between the Settings tabs and the challenge levels.
+
 ### Changed
+- **The popup asks before it starts Commitment Mode.** One click used to start a 2-hour lock that can't be ended early.
+  It now shows when the lock ends and waits for a second click.
+- **"Focus time" on Progress is now "Access granted".** The old number was the minutes blocked sites were open during
+  Strict Mode. The new one covers every access window from the last 7 days.
+- Challenge levels in Settings describe the gate you use: one line on the Intention Page, or the full challenge.
+- A Stronger Locks preset is highlighted only while its settings are in force.
+- Visits turned away by Commitment Mode count as blocked attempts.
 - **The install page on the website now shows the real product.** `orlandoascanio.com/resistgate/installed` (in
   the website repo) uses screenshots of the actual pause, challenge, timed access, toolbar popup, Weekly Review, and
   Commitment Mode. Its tour and level preview match the gate and challenge level the user will actually hit: the
@@ -24,8 +42,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   in `RESISTGATE_WEBSITE_URLS`, and the README lists every page the extension opens on the website.
 
 ### Fixed
+- **Schedules start and stop on time.** Nothing woke the extension at the start or end time, so a site could stay open
+  after blocking hours began, or blocked after they ended.
+- **Overnight schedules count from the day they start.** A Friday 10 PM to 6 AM schedule now covers early Saturday.
+- **Commitment Mode shuts every blocked site.** Sites could stay open outside schedule hours, during an access window,
+  or after an access condition was met.
+- **You land on the link you clicked.** Finishing the challenge opened the site's front page instead.
+- **Adding a `www` address blocks the whole site.** `www.reddit.com` used to leave `old.reddit.com` open. Entries
+  already saved with `www` are unchanged; add the site again to cover all of it.
+- **The Intention Page follows Stronger Locks.** The countdown and personal reminder were ignored, and the minimum
+  challenge time ended in an alert instead of a countdown.
+- The Intention Page showed one site's reminder on another, and accepted text dragged into the challenge.
+- A site with a focus-time condition opens when the timer reaches its goal, not when the timer is stopped.
+- Weekly hold rates counted each manual override twice.
+- The weekly recommendation could shorten an overnight schedule. It only ever adds hours now.
+- The Weekly Review blamed overrides when the score fell because Strict Mode was turned off.
+- The popup says why a site could not be added, and Strict Mode says how to finish turning it off.
+- Importing settings no longer mentions Pro.
 - **Intention Page progress counter wrapped onto three lines.** `.challenge-stats span` also matched the number spans
   inside the counter, so "0 / 55" stacked vertically. The rule now targets only the direct children.
+
+### Tests
+- 268 tests; `background.js` at 93.2% lines, 84.3% branches.
 
 ## [2.0.0] - 2026-10-04
 
