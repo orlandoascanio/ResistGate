@@ -660,6 +660,39 @@ describe('Options settings helpers', () => {
     expect(dom.document.container.children[0].textContent).toBe('Strict Mode is active.');
   });
 
+  it('asks before the popup starts Commitment Mode', async () => {
+    const dom = createPopupDomHarness();
+    ['commitment-mode-activate-btn', 'commitment-confirm', 'commitment-confirm-text', 'commitment-confirm-btn',
+      'commitment-cancel-btn'].forEach((id) => {
+      dom.elements[id] = { ...dom.makeElement(), focus: () => {} };
+    });
+    dom.elements['commitment-confirm'].classList.add('hidden');
+    let onReady;
+    const env = createChromeMock();
+    const requests = [];
+    env.chrome.runtime.sendMessage = (request) => requests.push(request);
+    await loadScriptInVm('popup/popup.js', {
+      ...createBrowserLikeGlobals(),
+      chrome: env.chrome,
+      document: { ...dom.document, addEventListener: (type, handler) => { onReady = handler; } }
+    });
+    onReady();
+    const started = () => requests.filter((request) => request.action === 'activateCommitmentMode');
+
+    dom.elements['commitment-mode-activate-btn'].trigger('click');
+    expect(started()).toEqual([]);
+    expect(dom.elements['commitment-confirm'].classList.contains('hidden')).toBe(false);
+    expect(dom.elements['commitment-confirm-text'].textContent).toContain('no way to end it early');
+
+    dom.elements['commitment-cancel-btn'].trigger('click');
+    expect(dom.elements['commitment-confirm'].classList.contains('hidden')).toBe(true);
+    expect(started()).toEqual([]);
+
+    dom.elements['commitment-mode-activate-btn'].trigger('click');
+    dom.elements['commitment-confirm-btn'].trigger('click');
+    expect(started()).toEqual([{ action: 'activateCommitmentMode', durationHours: 2 }]);
+  });
+
   it('retains active access after a failed re-block and refreshes expired rows', async () => {
     const dom = createPopupDomHarness();
     const requests = [];

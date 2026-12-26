@@ -1,5 +1,6 @@
 // Popup Script
 const POPUP_PREVIEW_LIMIT = 5;
+const POPUP_COMMITMENT_HOURS = 2;
 let popupCommitmentTimer = null;
 let workTimerPollInterval = null;
 let activeAccessCountdownTimer = null;
@@ -20,7 +21,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const commitmentActivateBtn = document.getElementById('commitment-mode-activate-btn');
     if (commitmentActivateBtn) {
-        commitmentActivateBtn.addEventListener('click', activateCommitmentMode);
+        commitmentActivateBtn.addEventListener('click', () => toggleCommitmentConfirm(true));
+        document.getElementById('commitment-confirm-btn').addEventListener('click', activateCommitmentMode);
+        document.getElementById('commitment-cancel-btn').addEventListener('click', () => {
+            toggleCommitmentConfirm(false);
+            commitmentActivateBtn.focus();
+        });
     }
 
     const workTimerToggleBtn = document.getElementById('work-timer-toggle-btn');
@@ -633,9 +639,21 @@ function renderCommitmentPopupStatus(settings) {
     });
 }
 
+function toggleCommitmentConfirm(show) {
+    document.getElementById('commitment-confirm').classList.toggle('hidden', !show);
+    document.getElementById('commitment-mode-activate-btn').classList.toggle('hidden', show);
+    if (show) {
+        const end = new Date(Date.now() + POPUP_COMMITMENT_HOURS * 3600 * 1000)
+            .toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+        document.getElementById('commitment-confirm-text').textContent =
+            `Every blocked site stays shut for ${POPUP_COMMITMENT_HOURS} hours, until ${end}. There is no way to end it early.`;
+        document.getElementById('commitment-cancel-btn').focus();
+    }
+}
+
 function activateCommitmentMode() {
-    const hours = 2; // default 2-hour commitment session
-    chrome.runtime.sendMessage({ action: 'activateCommitmentMode', durationHours: hours }, function (response) {
+    toggleCommitmentConfirm(false);
+    chrome.runtime.sendMessage({ action: 'activateCommitmentMode', durationHours: POPUP_COMMITMENT_HOURS }, function (response) {
         if (response && response.success) {
             chrome.runtime.sendMessage({ action: 'getSettings' }, function (r) {
                 if (r && r.settings) renderCommitmentPopupStatus(r.settings);
