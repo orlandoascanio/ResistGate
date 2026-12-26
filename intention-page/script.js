@@ -15,6 +15,9 @@ const CHALLENGE_TEXT = {
   hard: 'I will use this site for my stated purpose, avoid autopilot, and leave when my access window ends.'
 };
 
+const BLOCKED_INPUT_TYPES = new Set(['insertFromPaste', 'insertFromDrop', 'insertFromYank', 'insertReplacementText']);
+const SHORTCUT_MESSAGE = 'No shortcuts in ResistGate. Earn it.';
+
 document.addEventListener('DOMContentLoaded', function () {
   const urlParams = new URLSearchParams(window.location.search);
   currentOriginalUrl = urlParams.get('originalUrl');
@@ -32,13 +35,16 @@ document.addEventListener('DOMContentLoaded', function () {
   });
   submitButton.addEventListener('click', completeChallenge);
   typingInput.addEventListener('contextmenu', (event) => event.preventDefault());
-  typingInput.addEventListener('paste', function (event) {
-    event.preventDefault();
-    document.getElementById('typing-error').textContent = 'No shortcuts in ResistGate. Earn it.';
+  typingInput.addEventListener('paste', rejectShortcut);
+  typingInput.addEventListener('drop', rejectShortcut);
+  typingInput.addEventListener('beforeinput', function (event) {
+    if (BLOCKED_INPUT_TYPES.has(event.inputType)) {
+      rejectShortcut(event);
+    }
   });
   typingInput.addEventListener('input', updateChallengeState);
   typingInput.addEventListener('keydown', function (event) {
-    if (event.ctrlKey && ['a', 'c', 'v', 'x'].includes(event.key.toLowerCase())) {
+    if ((event.ctrlKey || event.metaKey) && ['a', 'c', 'v', 'x'].includes(event.key.toLowerCase())) {
       event.preventDefault();
     }
   });
@@ -53,6 +59,11 @@ document.addEventListener('DOMContentLoaded', function () {
   renderTarget();
   loadSettings();
 });
+
+function rejectShortcut(event) {
+  event.preventDefault();
+  document.getElementById('typing-error').textContent = SHORTCUT_MESSAGE;
+}
 
 function loadSettings() {
   chrome.runtime.sendMessage({ action: 'getSettings' }, function (response) {

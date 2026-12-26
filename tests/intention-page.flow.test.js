@@ -41,13 +41,15 @@ function createIntentionDom() {
       },
       setAttribute() {},
       getAttribute() { return null; },
-      addEventListener() {},
+      listeners: {},
+      addEventListener(type, handler) { this.listeners[type] = handler; },
       focus() {}
     };
   }
 
   const document = {
-    addEventListener: () => {},
+    listeners: {},
+    addEventListener(type, handler) { this.listeners[type] = handler; },
     querySelector: () => null,
     querySelectorAll: (selector) => (selector === '[data-reason]' ? reasonButtons : []),
     getElementById: (id) => {
@@ -130,6 +132,25 @@ describe('Intention page pause layer', () => {
     expect(goalFor('https://www.x.com')).toBe('Post, then leave.');
     expect(goalFor('https://mobile.x.com')).toBe('Post, then leave.');
     expect(goalFor('https://mail.google.com')).toBe('Answer one email.');
+  });
+
+  it('refuses text that is pasted, dropped or autocorrected into the challenge', async () => {
+    const { context, elements } = await loadIntentionPage();
+    context.document.listeners.DOMContentLoaded();
+    const { listeners } = elements['typing-input'];
+    const isRefused = (type, event = {}) => {
+      let refused = false;
+      listeners[type]({ ...event, preventDefault: () => { refused = true; } });
+      return refused;
+    };
+
+    expect(isRefused('paste')).toBe(true);
+    expect(isRefused('drop')).toBe(true);
+    expect(isRefused('beforeinput', { inputType: 'insertFromDrop' })).toBe(true);
+    expect(isRefused('beforeinput', { inputType: 'insertReplacementText' })).toBe(true);
+    expect(isRefused('keydown', { metaKey: true, key: 'v' })).toBe(true);
+    expect(isRefused('beforeinput', { inputType: 'insertText' })).toBe(false);
+    expect(elements['typing-error'].textContent).toBe('No shortcuts in ResistGate. Earn it.');
   });
 
   it('keeps continue disabled until the optional breathing pause completes', async () => {
