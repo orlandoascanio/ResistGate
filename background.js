@@ -12,6 +12,7 @@ const ACCESS_ALARM_PREFIX = 'resistgate-access-expire-';
 const COMMITMENT_ALARM = 'resistgate-commitment-expire';
 const DAILY_RESET_ALARM = 'resistgate-daily-reset';
 const BUNDLE_UNLOCK_ALARM_PREFIX = 'resistgate-bundle-unlock-';
+const SCHEDULE_ALARM = 'resistgate-schedule-edge';
 const DAILY_COUNT_KEY = 'dailyBlockCount';
 const RESISTANCE_COUNTERS_KEY = 'resistanceCounters';
 const WORK_TIMER_KEY = 'workTimer';
@@ -201,7 +202,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
     return;
   }
 
-  if (alarm.name.startsWith(BLOCK_ALARM_PREFIX) || alarm.name.startsWith(ACCESS_ALARM_PREFIX) || alarm.name.startsWith(BUNDLE_UNLOCK_ALARM_PREFIX)) {
+  if (alarm.name.startsWith(BLOCK_ALARM_PREFIX) || alarm.name.startsWith(ACCESS_ALARM_PREFIX) || alarm.name.startsWith(BUNDLE_UNLOCK_ALARM_PREFIX) || alarm.name === SCHEDULE_ALARM) {
     void queueRulesUpdate(`alarm:${alarm.name}`);
   }
 
@@ -780,6 +781,7 @@ async function updateBlockingRules(reason) {
 
   await syncExpiryAlarms(cleanedBlocklist.value, cleanedAccess.value, now);
   await syncBundleUnlockAlarms(cleanedBlocklist.value, now);
+  await syncScheduleAlarm(settings.freeExperience.schedule, now);
 
   const workTimer = await getWorkTimer();
   const rulesToAdd = buildBlockingRules(settings, cleanedBlocklist.value, cleanedAccess.value, now, workTimer);
@@ -1409,6 +1411,34 @@ async function syncBundleUnlockAlarms(blocklist, now) {
   for (const alarm of desiredAlarms) {
     await chrome.alarms.create(alarm.name, { when: alarm.when });
   }
+}
+
+// Nothing else wakes the worker when a schedule opens or closes, so without this alarm the
+// rules keep whatever state they had. Each refresh sets the next one.
+async function syncScheduleAlarm(schedule, now) {
+  if (schedule?.enabled !== true) {
+    await chrome.alarms.clear(SCHEDULE_ALARM);
+    return;
+  }
+
+  await chrome.alarms.create(SCHEDULE_ALARM, { when: getNextScheduleEdge(schedule, now) });
+}
+
+// The next time the clock reaches the start or end time. Day changes are covered by the
+// midnight reset, so an all-day schedule needs nothing more.
+function getNextScheduleEdge(schedule, now) {
+  const today = new Date(now);
+  const edges = [];
+  for (const time of [schedule.startTime, schedule.endTime]) {
+    const minutes = timeToMinutes(time);
+    for (const dayOffset of [0, 1]) {
+      edges.push(new Date(
+        today.getFullYear(), today.getMonth(), today.getDate() + dayOffset, 0, minutes
+      ).getTime());
+    }
+  }
+
+  return Math.min(...edges.filter((edge) => edge > now));
 }
 
 function sanitizeSettings(settings) {
@@ -2590,6 +2620,7 @@ if (typeof globalThis !== 'undefined') {
     isBundleConditionMet,
     getEffectiveWorkMinutes,
     syncBundleUnlockAlarms,
+    getNextScheduleEdge,
     BUNDLE_UNLOCK_ALARM_PREFIX,
     LEGACY_ENTITLEMENT_SYNC_ALARM
   };

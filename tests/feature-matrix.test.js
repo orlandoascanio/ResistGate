@@ -94,6 +94,43 @@ describe('Feature Matrix Coverage', () => {
       const schedule = { enabled: true, days: [1], startTime: '22:00', endTime: '06:00' };
       expect(hooks.isWithinSimpleSchedule(schedule, mondayLate.getTime())).toBe(true);
     });
+
+    it('finds the next schedule start or end, today or tomorrow', () => {
+      const at = (value) => new Date(value).getTime();
+      const schedule = { enabled: true, days: [1], startTime: '09:00', endTime: '17:30' };
+      expect(hooks.getNextScheduleEdge(schedule, at('2026-03-02T08:59:59'))).toBe(at('2026-03-02T09:00:00'));
+      expect(hooks.getNextScheduleEdge(schedule, at('2026-03-02T09:00:00'))).toBe(at('2026-03-02T17:30:00'));
+      expect(hooks.getNextScheduleEdge(schedule, at('2026-03-02T17:30:00'))).toBe(at('2026-03-03T09:00:00'));
+    });
+
+    it('wakes up to start blocking when the schedule opens, with nothing else happening', async () => {
+      const minutesFromNow = (minutes) => {
+        const date = new Date(Date.now() + minutes * 60_000);
+        return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+      };
+      const settings = (await env.sendMessage({ action: 'getSettings' })).settings;
+      settings.blocklist = [{ id: '1', urlPattern: 'reddit.com' }];
+      settings.freeExperience.schedule = {
+        enabled: true,
+        days: [0, 1, 2, 3, 4, 5, 6],
+        startTime: minutesFromNow(60),
+        endTime: minutesFromNow(120)
+      };
+      await env.sendMessage({ action: 'updateSettings', settings });
+      expect(env.getSessionRules()).toHaveLength(0);
+
+      const alarm = (await env.chrome.alarms.getAll()).find((entry) => entry.name === 'resistgate-schedule-edge');
+      expect(alarm.when).toBeGreaterThan(Date.now());
+
+      env.storageData.settings.freeExperience.schedule.startTime = minutesFromNow(-1);
+      await env.triggerAlarm(alarm);
+      expect(env.getSessionRules()).toHaveLength(1);
+
+      const off = (await env.sendMessage({ action: 'getSettings' })).settings;
+      off.freeExperience.schedule.enabled = false;
+      await env.sendMessage({ action: 'updateSettings', settings: off });
+      expect((await env.chrome.alarms.getAll()).map((entry) => entry.name)).not.toContain('resistgate-schedule-edge');
+    });
   });
 
   describe('Temporary Access', () => {
