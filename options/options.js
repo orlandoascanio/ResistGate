@@ -646,7 +646,7 @@ function planSiteAdditions(blocklist, rawInput) {
     .map((token) => token.trim())
     .filter(Boolean)
     .forEach((token) => {
-      const domain = normalizeDomainInput(token);
+      const domain = getDomainToBlock(token);
       if (!domain) {
         plan.invalid.push(token);
       } else if (existing.has(domain)) {
@@ -2574,6 +2574,12 @@ function withLatestSettings(onSuccess, onFailure) {
 
     onSuccess(response.settings);
   });
+}
+
+// A rule for reddit.com also covers www.reddit.com, but not the other way round.
+function getDomainToBlock(value) {
+  const domain = normalizeDomainInput(value);
+  return domain && domain.startsWith('www.') && domain.split('.').length > 2 ? domain.slice(4) : domain;
 }
 
 function normalizeDomainInput(value) {

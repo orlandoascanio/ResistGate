@@ -367,13 +367,28 @@ describe('Options settings helpers', () => {
       'https://www.YouTube.com/watch?v=1, reddit.com\nx.com; not a domain x.com'
     );
 
-    expect(plan.domains).toEqual(['www.youtube.com', 'x.com']);
+    expect(plan.domains).toEqual(['youtube.com', 'x.com']);
     expect(plan.duplicates).toEqual(['reddit.com', 'x.com']);
     expect(plan.invalid).toEqual(['not', 'a', 'domain']);
     expect(hooks.formatSiteAddResult(plan)).toBe(
       '2 sites blocked. Already blocked: reddit.com, x.com. Not a valid domain: not, a, domain.'
     );
     expect(hooks.formatSiteAddResult({ domains: ['x.com'], duplicates: [], invalid: [] })).toBe('x.com blocked.');
+  });
+
+  it('blocks the whole site when the address being added starts with www', async () => {
+    const options = await loadHooks();
+    const env = createChromeMock();
+    const popup = (await loadScriptInVm('popup/popup.js', {
+      chrome: env.chrome,
+      ...createBrowserLikeGlobals()
+    })).__RESISTGATE_POPUP_TEST_HOOKS__;
+
+    expect(popup.getDomainToBlock('www.reddit.com')).toBe('reddit.com');
+    expect(popup.getDomainToBlock('old.reddit.com')).toBe('old.reddit.com');
+    expect(popup.getDomainToBlock('www.com')).toBe('www.com');
+    expect(options.planSiteAdditions([], 'www.com').domains).toEqual(['www.com']);
+    expect(options.planSiteAdditions([{ urlPattern: 'www.reddit.com' }], 'reddit.com').domains).toEqual(['reddit.com']);
   });
 
   it('suggests only common sites that are not already blocked', async () => {

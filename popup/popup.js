@@ -94,7 +94,7 @@ function openReviewPage() {
 
 function addBlockedSite() {
     const input = document.getElementById('new-blocked-site');
-    const domain = normalizeDomainInput(input.value);
+    const domain = getDomainToBlock(input.value);
 
     if (!domain) {
         showMessage('Please enter a valid domain', 'error');
@@ -310,6 +310,12 @@ function undoRemoveBlockedSite(entry, index) {
             }
         });
     });
+}
+
+// A rule for reddit.com also covers www.reddit.com, but not the other way round.
+function getDomainToBlock(value) {
+    const domain = normalizeDomainInput(value);
+    return domain && domain.startsWith('www.') && domain.split('.').length > 2 ? domain.slice(4) : domain;
 }
 
 function normalizeDomainInput(value) {
@@ -750,6 +756,7 @@ function showOutcomeTap(domain) {
 
 if (typeof globalThis !== 'undefined') {
     globalThis.__RESISTGATE_POPUP_TEST_HOOKS__ = {
+        getDomainToBlock,
         normalizeDomainInput,
         getDisplayDomain,
         getBlockedCountMeta,
