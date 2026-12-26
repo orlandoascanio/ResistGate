@@ -6,15 +6,14 @@ This is a Manifest V3 Chrome extension. No build step is required; everything ru
 ```
 ResistGate/
 ├── manifest.json          — extension entry point, permissions, and page wiring
-├── background.js          — service worker (rules, alarms, storage, messaging, Pro gating)
+├── background.js          — service worker (rules, alarms, storage, messaging)
 ├── popup/                 — quick-actions UI (popup.html, popup.css, popup.js)
 ├── options/               — full settings UI (options.html, options.css, options.js)
 ├── friction-page/         — redirect challenge page (index.html, style.css, script.js)
 ├── intention-page/        — standalone pause + short challenge page
 ├── commitment-page/       — Commitment Mode lockout page
-├── welcome/               — first-install onboarding page (welcome.html, welcome.css, welcome.js)
+├── welcome/               — setup form, opened from the website's install page (welcome.html, welcome.css, welcome.js)
 ├── shared/                — shared CSS design-system tokens/utilities
-├── vendor/                — vendored Sentry runtime + init
 ├── icons/                 — extension icon assets (16×16, 48×48, 128×128)
 ├── tests/                 — Vitest test suite
 │   ├── helpers/vm-env.js  — VM context loader and chrome mock factory
@@ -22,7 +21,9 @@ ResistGate/
 │   ├── feature-matrix.test.js
 │   ├── friction-page.flow.test.js
 │   ├── intention-page.flow.test.js
-│   └── ui.logic.test.js
+│   ├── ui.logic.test.js
+│   ├── welcome.flow.test.js
+│   └── welcome.integration.test.js
 ├── package.json           — devDependencies: vitest ^2.1.8 (lockfile resolves 2.1.9), @vitest/coverage-v8
 ├── vitest.config.js       — test config and coverage thresholds
 └── .github/workflows/ci-cd.yml — CI (test gate) + release pipeline
@@ -49,7 +50,7 @@ npx vitest run tests/ui.logic.test.js
 
 **Run a single test by name** (substring match against `it()`/`test()` description):
 ```bash
-npx vitest run --reporter=verbose -t "opens pricing with the ResistGate product slug"
+npx vitest run --reporter=verbose -t "makes no network requests across a full session"
 ```
 
 To load the extension locally:
@@ -88,7 +89,6 @@ Manual smoke-test flows to verify after any change:
 `DEFAULT_SETTINGS` in `background.js` is the authoritative schema. When adding a new setting field:
 1. Add the field with its default value to `DEFAULT_SETTINGS`.
 2. Update `sanitizeSettings()` (and the relevant nested sanitizer) to merge and validate the new field.
-3. If the field is Pro-only, add a guard in the handler using `hasProAccess(settings)`.
 
 ## Architecture & Key Patterns
 
@@ -101,11 +101,12 @@ All persistence uses `chrome.storage.local` exclusively (never `chrome.storage.s
 | `TEMP_ACCESS_KEY`    | `'temporaryAccess'` | `sanitizeTemporaryAccess()`  |
 | `ANALYTICS_KEY`      | `'analytics'`       | `sanitizeAnalytics()`        |
 | `OVERRIDE_STATE_KEY` | `'overrideState'`   | `sanitizeOverrideState()`    |
-| `INSTALLATION_KEY`   | `'installation'`    | `sanitizeInstallation()`     |
 | `DAILY_COUNT_KEY`    | `'dailyBlockCount'` | *(inline badge reset logic)* |
 | `RESISTANCE_COUNTERS_KEY` | `'resistanceCounters'` | *(inline counter logic)* |
 | `WORK_TIMER_KEY`     | `'workTimer'`       | `sanitizeWorkTimer()`        |
 | `PENDING_OUTCOME_TAP_KEY` | `'pendingOutcomeTap'` | `sanitizePendingOutcomeTap()` exists; startup does not currently normalize this key |
+| `GATE_OUTCOMES_KEY`  | `'gateOutcomes'`    | `getGateOutcomes()` drops other days and bad entries |
+| `GATE_REMINDERS_KEY` | `'gateReminders'`   | *(checked again when a reminder opens)* |
 | `WELCOME_SHOWN_KEY`  | `'welcomeShown'`    | Declared but unused          |
 
 All reads and writes go through promise-wrapping utilities `getFromStorage(key)` / `setInStorage(key, value)`. On initialization every domain is read, sanitized, and written back if the value changed.
@@ -134,36 +135,11 @@ Never call `updateBlockingRules()` directly from new code; always go through `qu
 { success: false, error: string }  // any failure
 ```
 
-Special extended shapes:
-- Pro-gated actions that fail: `{ success: false, proRequired: true, error: '...' }`
+Special extended shape:
 - Strict Mode cooldown pending: `{ success: false, cooldownPending: true, remainingSeconds: N, error: '...' }`
 
-### Internal Message Actions (background → handled by switch)
-| Action | Description |
-|---|---|
-| `grantTemporaryAccess` | Grant timed bypass for a URL pattern |
-| `recordBlockedVisit` | Increment visit counter for a domain |
-| `getResistanceCount` | Return today's per-domain resistance count |
-| `recordAnalyticsEvent` | Append a typed analytics event |
-| `getSettings` | Return full sanitized settings object |
-| `getManualOverrideStatus` | Return current override state |
-| `updateSettings` | Validate, apply Strict Mode logic, save, re-queue rules |
-| `getAnalyticsDashboard` | Return analytics data (Pro only) |
-| `getWeeklyReport` | Return weekly report data (Pro only) |
-| `activateCommitmentMode` | Start Pro-only 1–24h lockout |
-| `deactivateCommitmentMode` | Always refuses early deactivation |
-| `getWorkTimerState` | Return work timer state |
-| `startWorkTimer` | Start current-day work timer |
-| `stopWorkTimer` | Stop work timer and accumulate minutes |
-| `getCommitmentModeStatus` | Return Commitment Mode status/countdown |
-| `openPricingPage` | Open `orlandoascanio.com/en/pricing` in a new tab |
-| `openFeedbackPage` | Open the ResistGate feedback page |
-| `trackPosthogEvent` | Track an allowlisted PostHog event once per installation |
-
-### External Message Actions (`chrome.runtime.onMessageExternal`)
-| Action | Trusted origins | Description |
-|---|---|---|
-| `activateProFromWebsite` | `orlandoascanio.com` (www and apex) | Activate Pro via website activation token |
+### Message Actions
+The current list of internal and external actions is the "Message Actions" table in `CLAUDE.md`.
 
 ### Alarms
 | Alarm name prefix / name | Purpose |
@@ -173,69 +149,13 @@ Special extended shapes:
 | `resistgate-bundle-unlock-*` | Temptation bundle unlock timers (time-of-day condition) |
 | `resistgate-commitment-expire` | Commitment mode auto-expiry |
 | `resistgate-daily-reset` | Midnight daily badge counter reset |
+| `resistgate-gate-reminder-*` | "Remind me in 10 min" destinations |
+| `resistgate-schedule-edge` | Next start or end of the blocking schedule |
+| `resistgate-work-goal` | Running work timer reaches a site's required minutes |
 
-### Pricing (Live)
-
-| Plan | Price |
-|---|---|
-| Free | $0 — no account required |
-| Pro Monthly | $3.99/mo |
-| Pro Yearly | $29.99/yr |
-| Pro Lifetime | $49.99 one-time |
-
-Monthly and yearly are Paddle subscriptions (cancel anytime). Lifetime is a one-time payment, and
-subscription lifecycle events cannot revoke it.
-Checkout lives in `Profesional-Portfolio/client/app/[locale]/pricing/page.tsx` and `PaddleCheckoutCard.tsx`.
-Product copy lives in `Profesional-Portfolio/client/app/[locale]/products/_data/resistgate.ts`.
-
-### Pro Gating
-- `hasProAccess(settings)` in `background.js`: checks `settings.subscription.tier === 'pro'`.
-- `isProUser()` in `options/options.js`: same logic against locally loaded settings.
-- `isPopupProUser(settings)` in `popup/popup.js`: same logic for popup context.
-- All Pro-only features must guard with one of these before executing.
-
-### Free vs Pro Tier Split (Authoritative)
-
-**Free tier (available to all users):**
-- Domain blocking via `declarativeNetRequest` (unlimited sites)
-- Schedule-based blocking (days + time windows)
-- Graduated typing challenge gate (easy code, moderate 1-2 sentences, hard 5 paragraphs, 100% accuracy, paste disabled)
-- Temporary access with configurable duration + auto-reblock
-- Manual override with configurable 10–15s delay countdown
-- Quick-add popup UI (add/remove sites, block current tab)
-- Full settings page (blocklist, schedule, access duration)
-- Daily resistance badge (toolbar, resets at midnight)
-- Per-site resistance counters
-- Focus/work timer with session persistence
-- Work timer (start/stop, tracked minutes per day)
-- Temptation bundle / access-condition setup and checking (time-of-day + work-timer). Current code and tests treat this as free.
-- Intention page (per-site personal goals + optional 4-7-8 breathing)
-
-**Pro tier (requires `subscription.tier === 'pro'`):**
-- Strict mode lock (prevents settings changes during the active schedule, or globally when no schedule is enabled)
-- Strict mode disable cooldown (10-300s configurable delay)
-- Commitment mode (1-24h total lockout, no override, no challenge)
-- Override cooldown system (progressive lock after threshold)
-- Behavioral friction system (task intent input, timed wait, earn-access mode)
-- Earn-access bonus minutes (extra time for extended challenge completion)
-- Accountability presets (Light / Balanced / Strict)
-- Focus analytics dashboard (7-day blocked attempts, override trends, top domains)
-- Focus Score (0–100 weekly discipline score)
-- Weekly discipline report (auto-generated, week-over-week trends)
-- Full local analytics event logging for supported Pro events (`blocked_visit`, `access_granted`, `override_triggered`, etc.)
-- Custom challenge prompt (personalized reminder message)
-
-**Message actions gated by Pro (`hasProAccess` check):**
-| Action | Gate |
-|---|---|
-| `getAnalyticsDashboard` | Pro only |
-| `getWeeklyReport` | Pro only |
-| `activateCommitmentMode` | Pro only |
-
-**UI elements gated by Pro (`isProUser` / `isPopupProUser`):**
-- Options: Analytics tab, Weekly Report tab, Strict Mode toggle, Accountability preset selector, Behavioral friction configuration, Commitment mode activation, Override cooldown config
-- Popup: Pro plan pill
-- Friction page: Pro precheck panel (task intent, timed wait, earn-access, custom challenge prompt)
+### Features
+Every feature is free. There is no tier, entitlement, or paywall (removed in 2.0.0), so do not add Pro checks.
+Settings for the stronger locks still live under `settings.proFeatures` so that existing installs load unchanged.
 
 ## Testing Guidelines
 The project has a full automated test suite using **Vitest 2.1.x**. All tests must pass (including coverage thresholds) before a PR is merged — CI enforces this.
@@ -294,22 +214,6 @@ To cut a release: create and push a tag matching `v*` (e.g., `git tag v1.2.0 && 
 
 ## Security & Configuration Tips
 - Request only the minimum necessary permissions in `manifest.json`.
-- All user data stays in `chrome.storage.local`; do not introduce external network calls unless the feature explicitly requires them (and document the dependency clearly).
+- All user data stays in `chrome.storage.local`. The extension makes no network requests; adding one is a product decision.
 - External message origins are validated against `TRUSTED_EXTERNAL_ORIGINS` (`orlandoascanio.com`); do not relax this check.
-- Pro activation is exclusively via `activateProFromWebsite` from a trusted external origin — never accept Pro elevation from an internal (`sendMessage`) call.
 - Never log sensitive fields (tokens, email addresses) to `console`.
-
-## Paddle Integration
-
-When writing or modifying JavaScript code that integrates with Paddle:
-
-- Always check current Paddle documentation via the `paddle-docs` MCP server before suggesting code. The Paddle API and SDKs evolve frequently — do not rely on training data alone.
-- Use the official Node.js SDK: `@paddle/paddle-node-sdk`.
-- All development uses the sandbox environment. Sandbox API keys contain `_sdbx`; sandbox client-side tokens are prefixed with `test_`.
-- Always verify webhook signatures before acting on the payload with `paddle.webhooks.unmarshal()`.
-- For destructive account changes (updating prices, archiving products, cancelling subscriptions), ask for explicit confirmation before calling the `paddle-sandbox` or `paddle-live` MCP server.
-- Use `paddle-sandbox` by default. Only call `paddle-live` when the prompt explicitly mentions live, production, or real customer data.
-- API keys and webhook secrets live in environment variables — never inline credentials into code.
-- The server side of this flow lives in a **separate repository** (`Profesional-Portfolio`), and the contract between them is `docs/paddle-activation-api-contract.md`. Change the contract document before changing either side. It previously described three endpoints the website had never implemented: the extension's own test mock was written to match the extension rather than the server, so the whole suite stayed green while checkout was dead in production. A green `npm test` does not prove the server agrees with us.
-- Checkout custom data carries only `{ checkoutId, source }`. It is a lookup pointer, never a claim about what was purchased — the server derives the plan from signed line items. Do not start trusting it for plan or price.
-- Never return or expect `401`/`403` from `install-status` for a transient condition. The extension treats those as "this credential is invalid" and drops to Free; a `403` served during an outage would sign out every paying customer at once.
