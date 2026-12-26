@@ -400,6 +400,15 @@ describe('Options settings helpers', () => {
       .toBe('14 attempts · 5 got through · 1 of 4 visits served you');
   });
 
+  it('moves between tabs and challenge levels with the arrow keys', async () => {
+    const { getArrowKeyIndex } = await loadHooks();
+    expect(getArrowKeyIndex('ArrowDown', 3, 4)).toBe(0);
+    expect(getArrowKeyIndex('ArrowLeft', 0, 4)).toBe(3);
+    expect(getArrowKeyIndex('Home', 2, 4)).toBe(0);
+    expect(getArrowKeyIndex('End', 0, 4)).toBe(3);
+    expect(getArrowKeyIndex('Enter', 1, 4)).toBeNull();
+  });
+
   it('suggests only common sites that are not already blocked', async () => {
     const hooks = await loadHooks();
     expect(hooks.getSiteSuggestions([{ urlPattern: 'youtube.com' }, { urlPattern: 'x.com' }]))

@@ -145,6 +145,9 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   });
 
+  initArrowKeys(document.querySelector('.tabs'), '.tab-btn');
+  initArrowKeys(document.querySelector('.challenge-level-grid'), '.challenge-level-btn');
+
   document.querySelectorAll('[data-pro-screen]:not(.tab-btn)').forEach((element) => {
     element.addEventListener('click', function (event) {
       event.preventDefault();
@@ -615,6 +618,32 @@ function renderCommitmentStatus() {
   });
 }
 
+// Tabs and radio groups take one Tab stop; the arrow keys move between their buttons.
+function initArrowKeys(group, itemSelector) {
+  const items = [...group.querySelectorAll(itemSelector)];
+  items.forEach((item) => {
+    item.tabIndex = item.classList.contains('active') ? 0 : -1;
+  });
+  group.addEventListener('keydown', function (event) {
+    const index = items.indexOf(event.target);
+    const next = getArrowKeyIndex(event.key, index, items.length);
+    if (index === -1 || next === null) {
+      return;
+    }
+    event.preventDefault();
+    items[next].focus();
+    items[next].click();
+  });
+}
+
+function getArrowKeyIndex(key, index, count) {
+  if (key === 'ArrowRight' || key === 'ArrowDown') return (index + 1) % count;
+  if (key === 'ArrowLeft' || key === 'ArrowUp') return (index - 1 + count) % count;
+  if (key === 'Home') return 0;
+  if (key === 'End') return count - 1;
+  return null;
+}
+
 function handleTabRequest(requestedTab) {
   if (!requestedTab) {
     return;
@@ -638,6 +667,7 @@ function setActiveTab(tabName) {
     const isActive = button.getAttribute('data-tab') === tabName;
     button.classList.toggle('active', isActive);
     button.setAttribute('aria-selected', isActive ? 'true' : 'false');
+    button.tabIndex = isActive ? 0 : -1;
   });
 
   document.querySelectorAll('.tab-panel').forEach((panel) => {
@@ -2486,6 +2516,7 @@ function setActiveChallengeLevel(level) {
     const isActive = button.getAttribute('data-challenge-level') === selected;
     button.classList.toggle('active', isActive);
     button.setAttribute('aria-checked', String(isActive));
+    button.tabIndex = isActive ? 0 : -1;
   });
 }
 
@@ -2542,6 +2573,7 @@ if (typeof globalThis !== 'undefined') {
     updateChallengeLevelDescriptions,
     sanitizePreset,
     findMatchingPreset,
+    getArrowKeyIndex,
     formatHoldDetail,
     formatBlockedSiteSummary,
     formatBundleSummary,
