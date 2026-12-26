@@ -500,7 +500,6 @@ function formatTimeLabel(value) {
 function renderProFeatureInputs() {
   const proFeatures = cachedSettings?.proFeatures || {};
   const behavior = proFeatures.behavioralFriction || {};
-  const preset = sanitizePreset(proFeatures.accountabilityPreset);
   const intentionPage = proFeatures.intentionPage || {};
   const commitmentMode = proFeatures.commitmentMode || {};
 
@@ -520,7 +519,7 @@ function renderProFeatureInputs() {
   const customPhrase = proFeatures.customChallengePhrase || {};
   document.getElementById('custom-challenge-phrase-enabled').checked = customPhrase.enabled === true;
   setInputValue(document.getElementById('custom-challenge-phrase-text'), customPhrase.text || '');
-  setActivePresetButton(preset);
+  setActivePresetButton(findMatchingPreset(proFeatures));
 
   // Intention Page
   document.getElementById('intention-page-enabled').checked = intentionPage.enabled === true;
@@ -1575,6 +1574,7 @@ function saveSettings() {
 
       if (saveResponse && saveResponse.success) {
         cachedSettings = settings;
+        setActivePresetButton(findMatchingPreset(settings.proFeatures));
         if (!hasPendingLocalEdits() && !saveQueued) {
           renderSettingsExceptForm();
           setSaveStatus('saved');
@@ -2488,6 +2488,14 @@ function sanitizePreset(value) {
   return DEFAULT_PRO_PRESET;
 }
 
+// A preset is only shown as chosen while every setting it controls still has its value.
+function findMatchingPreset(proFeatures) {
+  const matches = (values, current) => Object.entries(values).every(([key, value]) => (
+    value && typeof value === 'object' ? matches(value, current?.[key]) : current?.[key] === value
+  ));
+  return Object.keys(PRO_PRESET_VALUES).find((name) => matches(PRO_PRESET_VALUES[name], proFeatures)) || null;
+}
+
 function getSelectedPreset() {
   const active = document.querySelector('[data-pro-preset].active');
   return sanitizePreset(active?.getAttribute('data-pro-preset'));
@@ -2525,6 +2533,7 @@ if (typeof globalThis !== 'undefined') {
     getTypingChallengeLevel,
     updateChallengeLevelDescriptions,
     sanitizePreset,
+    findMatchingPreset,
     formatBlockedSiteSummary,
     formatBundleSummary,
     formatScheduleDays,

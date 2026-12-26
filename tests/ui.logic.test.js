@@ -416,6 +416,31 @@ describe('Options settings helpers', () => {
     expect(elements['hard-description'].textContent).toBe('5 paragraphs');
   });
 
+  it('shows a preset as chosen only while its settings are in force', async () => {
+    const { findMatchingPreset } = await loadHooks();
+    const env = createChromeMock();
+    await loadScriptInVm('background.js', { chrome: env.chrome });
+    const { proFeatures } = (await env.sendMessage({ action: 'getSettings' })).settings;
+    expect(findMatchingPreset(proFeatures)).toBeNull();
+
+    const light = {
+      ...proFeatures,
+      strictModeEnabled: false,
+      strictModeDisableDelaySeconds: 20,
+      behavioralFriction: {
+        ...proFeatures.behavioralFriction,
+        enabled: true,
+        requireTaskIntent: false,
+        timedWaitEnabled: false,
+        timedWaitSeconds: 15,
+        earnAccessEnabled: false,
+        earnAccessMinChallengeSeconds: 60
+      }
+    };
+    expect(findMatchingPreset(light)).toBe('light');
+    expect(findMatchingPreset({ ...light, strictModeEnabled: true })).toBeNull();
+  });
+
   it('explains number-field errors instead of silently clamping', async () => {
     const hooks = await loadHooks();
     expect(hooks.getNumberFieldError('12', 10, 15, 'Override pause', 'sec')).toBeNull();
