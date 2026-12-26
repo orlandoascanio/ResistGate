@@ -3,6 +3,7 @@ let currentLink = null;
 let currentSettings = null;
 let selectedReason = '';
 let breathingCountdownInterval = null;
+let earnAccessInterval = null;
 let breathingPauseComplete = true;
 let challengeStartTime = 0;
 let currentChallengeText = '';
@@ -174,7 +175,6 @@ function updateChallengeState() {
   const charCount = document.getElementById('char-count');
   const accuracyEl = document.getElementById('accuracy');
   const errorEl = document.getElementById('typing-error');
-  const submitButton = document.getElementById('submit-challenge');
 
   charCount.textContent = typedText.length;
 
@@ -192,7 +192,36 @@ function updateChallengeState() {
   accuracyEl.textContent = `${accuracy}%`;
   typingInput.classList.toggle('has-error', hasError);
   errorEl.textContent = hasError ? 'You have a mismatch. Correct it to continue.' : '';
-  submitButton.disabled = !complete;
+  updateSubmitButton(complete);
+}
+
+// Earn-Access sets a minimum time on the challenge, so a finished line may still have to wait.
+function updateSubmitButton(complete) {
+  const submitButton = document.getElementById('submit-challenge');
+  const remaining = complete ? getEarnAccessRemainingSeconds() : 0;
+
+  submitButton.disabled = !complete || remaining > 0;
+  submitButton.textContent = remaining > 0
+    ? `Unlocks in ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`
+    : 'Grant access';
+
+  clearInterval(earnAccessInterval);
+  if (remaining > 0) {
+    earnAccessInterval = setInterval(() => updateSubmitButton(true), 1000);
+  } else if (earnAccessInterval) {
+    earnAccessInterval = null;
+    if (complete) announce('Access can be granted now.');
+  }
+}
+
+function getEarnAccessRemainingSeconds(now = Date.now()) {
+  const friction = currentSettings?.proFeatures?.behavioralFriction || {};
+  if (friction.enabled !== true || friction.earnAccessEnabled === false) {
+    return 0;
+  }
+
+  const minimum = Number(friction.earnAccessMinChallengeSeconds) || 90;
+  return Math.max(0, minimum - Math.floor((now - challengeStartTime) / 1000));
 }
 
 function completeChallenge() {
@@ -491,6 +520,7 @@ if (typeof globalThis !== 'undefined') {
     findBlocklistEntry,
     handleContinueToChallenge,
     startInPageChallenge,
+    getEarnAccessRemainingSeconds,
     updateChallengeState,
     completeChallenge,
     getChallengeText,

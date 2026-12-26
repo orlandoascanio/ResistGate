@@ -86,7 +86,8 @@ async function loadIntentionPage(overrides = {}) {
       getItem: () => null
     },
     alert: () => {},
-    confirm: () => true
+    confirm: () => true,
+    ...overrides.globals
   });
 
   return { context, ...dom };
@@ -159,6 +160,35 @@ describe('Intention page pause layer', () => {
 
     expect(elements['typing-error'].textContent).toBe('Commitment Mode is active.');
     expect(elements['submit-challenge'].disabled).toBe(false);
+  });
+
+  it('counts down the Earn-Access minimum once the line is typed', async () => {
+    let tick;
+    const { context, elements } = await loadIntentionPage({
+      globals: { setInterval: (callback) => { tick = callback; return 1; }, clearInterval: () => {} }
+    });
+    const hooks = context.__RESISTGATE_INTENTION_TEST_HOOKS__;
+    hooks.__setCurrentSettingsForTest({
+      proFeatures: { behavioralFriction: { enabled: true, earnAccessEnabled: true, earnAccessMinChallengeSeconds: 90 } }
+    });
+    const realNow = context.Date.now;
+    const start = realNow();
+    context.Date.now = () => start;
+    try {
+      hooks.startInPageChallenge();
+      elements['typing-input'].value = hooks.getChallengeText();
+      context.Date.now = () => start + 26_000;
+      hooks.updateChallengeState();
+      expect(elements['submit-challenge'].textContent).toBe('Unlocks in 1:04');
+      expect(elements['submit-challenge'].disabled).toBe(true);
+
+      context.Date.now = () => start + 90_000;
+      tick();
+      expect(elements['submit-challenge'].textContent).toBe('Grant access');
+      expect(elements['submit-challenge'].disabled).toBe(false);
+    } finally {
+      context.Date.now = realNow;
+    }
   });
 
   it('refuses text that is pasted, dropped or autocorrected into the challenge', async () => {
