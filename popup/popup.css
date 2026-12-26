@@ -530,6 +530,18 @@ input:focus {
   background: var(--primary-action-hover);
 }
 
+/* ── Visit check-in ─────────────────────────────────────────────── */
+.outcome-tap p {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.outcome-tap-actions {
+  display: flex;
+  gap: 8px;
+}
+
 /* ── Undo toast button ──────────────────────────────────────────── */
 .undo-btn {
   background: transparent;

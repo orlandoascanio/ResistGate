@@ -743,20 +743,19 @@ function showOutcomeTap(domain) {
 
     const banner = document.createElement('div');
     banner.id = 'outcome-tap-banner';
-    banner.style.cssText = 'padding:10px 12px;background:#f0f4ff;border-top:1px solid #c7d2fe;font-size:13px;';
+    banner.className = 'section outcome-tap';
 
     const label = document.createElement('p');
-    label.style.cssText = 'margin:0 0 8px 0;';
     label.textContent = `Did your visit to ${domain} serve you?`;
     banner.appendChild(label);
 
     const btnRow = document.createElement('div');
-    btnRow.style.cssText = 'display:flex;gap:8px;';
+    btnRow.className = 'outcome-tap-actions';
 
     ['Yes', 'No'].forEach(function (answer) {
         const btn = document.createElement('button');
         btn.textContent = answer;
-        btn.style.cssText = 'flex:1;padding:4px 0;cursor:pointer;';
+        btn.className = 'btn btn-work-timer';
         btn.addEventListener('click', function () {
             chrome.runtime.sendMessage({
                 action: 'recordAnalyticsEvent',
@@ -769,7 +768,7 @@ function showOutcomeTap(domain) {
     });
 
     banner.appendChild(btnRow);
-    document.body.insertBefore(banner, document.body.firstChild);
+    document.querySelector('.header').after(banner);
 }
 
 if (typeof globalThis !== 'undefined') {
