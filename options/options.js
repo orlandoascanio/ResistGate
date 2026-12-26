@@ -532,7 +532,18 @@ function renderProFeatureInputs() {
   renderCommitmentStatus();
 }
 
+// The Intention Page asks for one line; the full challenge asks for much more.
+function updateChallengeLevelDescriptions(intentionEnabled) {
+  const descriptions = intentionEnabled
+    ? ['Short line', 'Medium line', 'Longer line']
+    : ['Random code', '1–2 sentences', '5 paragraphs'];
+  ['easy', 'moderate', 'hard'].forEach((level, index) => {
+    document.getElementById(`${level}-description`).textContent = descriptions[index];
+  });
+}
+
 function updateIntentionPanelState(enabled) {
+  updateChallengeLevelDescriptions(enabled === true);
   const panel = document.getElementById('intention-panel');
   const breathingToggle = document.getElementById('breathing-exercise-enabled');
 
@@ -2512,6 +2523,7 @@ if (typeof globalThis !== 'undefined') {
     getAccessMinutesInsight,
     sanitizeChallengeLevel,
     getTypingChallengeLevel,
+    updateChallengeLevelDescriptions,
     sanitizePreset,
     formatBlockedSiteSummary,
     formatBundleSummary,

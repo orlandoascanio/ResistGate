@@ -400,6 +400,22 @@ describe('Options settings helpers', () => {
       .toEqual([{ urlPattern: 'reddit.com' }]);
   });
 
+  it('describes the challenge levels the current gate really uses', async () => {
+    const elements = {};
+    const globals = createBrowserLikeGlobals();
+    const context = await loadScriptInVm('options/options.js', {
+      ...globals,
+      chrome: createChromeMock().chrome,
+      document: { ...globals.document, getElementById: (id) => (elements[id] ||= { textContent: '' }) }
+    });
+    const { updateChallengeLevelDescriptions } = context.__RESISTGATE_OPTIONS_TEST_HOOKS__;
+
+    updateChallengeLevelDescriptions(true);
+    expect(elements['hard-description'].textContent).toBe('Longer line');
+    updateChallengeLevelDescriptions(false);
+    expect(elements['hard-description'].textContent).toBe('5 paragraphs');
+  });
+
   it('explains number-field errors instead of silently clamping', async () => {
     const hooks = await loadHooks();
     expect(hooks.getNumberFieldError('12', 10, 15, 'Override pause', 'sec')).toBeNull();
