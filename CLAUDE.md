@@ -217,7 +217,6 @@ and never carries live lock state (active Commitment Mode, pending Strict Mode d
 
 ## Known Issues To Respect
 
-- `pendingOutcomeTap` is partially implemented, but popup responses are not currently persisted because the message payload shape is wrong.
 - `WELCOME_SHOWN_KEY` is unused.
 - UI line coverage is much lower than background coverage; add focused tests when touching UI behavior.
 

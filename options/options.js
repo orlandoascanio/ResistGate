@@ -2194,6 +2194,14 @@ function renderUrgeChart(container, hours, peak, scheduleWindow) {
   }
 }
 
+// The second half is the user's own answer to "Did your visit serve you?" in the popup.
+function formatHoldDetail(entry) {
+  const detail = `${pluralize(entry.attempts, 'attempt', 'attempts')} · ${entry.gotThrough} got through`;
+  return entry.visitsRated > 0
+    ? `${detail} · ${entry.visitsServed} of ${pluralize(entry.visitsRated, 'visit', 'visits')} served you`
+    : detail;
+}
+
 function renderHoldRates(container, entries) {
   container.innerHTML = '';
   if (!entries.length) {
@@ -2231,7 +2239,7 @@ function renderHoldRates(container, entries) {
 
     const detail = document.createElement('span');
     detail.className = 'hold-detail';
-    detail.textContent = `${pluralize(entry.attempts, 'attempt', 'attempts')} · ${entry.gotThrough} got through`;
+    detail.textContent = formatHoldDetail(entry);
 
     row.appendChild(name);
     row.appendChild(rate);
@@ -2534,6 +2542,7 @@ if (typeof globalThis !== 'undefined') {
     updateChallengeLevelDescriptions,
     sanitizePreset,
     findMatchingPreset,
+    formatHoldDetail,
     formatBlockedSiteSummary,
     formatBundleSummary,
     formatScheduleDays,

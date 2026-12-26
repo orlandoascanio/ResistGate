@@ -379,7 +379,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         }
 
         case 'recordAnalyticsEvent': {
-          await recordAnalyticsEvent(request.type, request.domain);
+          await recordAnalyticsEvent(request.type, request.domain, request.response);
           sendResponse({ success: true });
           return;
         }
@@ -1265,11 +1265,12 @@ async function openGateReminder(domain) {
   await chrome.tabs.create({ url: url.href, active: true });
 }
 
-async function recordAnalyticsEvent(type, domain) {
+async function recordAnalyticsEvent(type, domain, response) {
   const allowedTypes = new Set([
     'override_triggered',
     'challenge_failed',
-    'challenge_completed'
+    'challenge_completed',
+    'outcome_tap_response'
   ]);
 
   if (!allowedTypes.has(type)) {
@@ -1279,7 +1280,8 @@ async function recordAnalyticsEvent(type, domain) {
   await appendAnalyticsEvent({
     type,
     timestamp: Date.now(),
-    domain: normalizeDomain(domain) || 'system'
+    domain: normalizeDomain(domain) || 'system',
+    ...(type === 'outcome_tap_response' ? { response: response === 'yes' ? 'yes' : 'no' } : {})
   });
 }
 
@@ -1745,7 +1747,9 @@ function sanitizeAnalytics(analytics) {
         const safeDomain = typeof event.domain === 'string' && event.domain.trim()
           ? event.domain.trim().toLowerCase().slice(0, 120)
           : 'system';
-        return { type, timestamp, domain: safeDomain };
+        return type === 'outcome_tap_response'
+          ? { type, timestamp, domain: safeDomain, response: event.response === 'yes' ? 'yes' : 'no' }
+          : { type, timestamp, domain: safeDomain };
       }
 
       return {
@@ -2595,7 +2599,16 @@ function buildWeekSummary(events, startMs, endMs) {
     .map(([domain, attempts]) => {
       const gotThrough = Math.min(attempts, throughByDomain.get(domain) || 0);
       const held = attempts - gotThrough;
-      return { domain, attempts, gotThrough, held, holdRate: attempts > 0 ? held / attempts : 0 };
+      const answers = windowEvents.filter((event) => event.type === 'outcome_tap_response' && event.domain === domain);
+      return {
+        domain,
+        attempts,
+        gotThrough,
+        held,
+        holdRate: attempts > 0 ? held / attempts : 0,
+        visitsRated: answers.length,
+        visitsServed: answers.filter((event) => event.response === 'yes').length
+      };
     })
     .sort((a, b) => b.attempts - a.attempts)
     .slice(0, 5);

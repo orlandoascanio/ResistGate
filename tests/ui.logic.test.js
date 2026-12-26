@@ -392,6 +392,14 @@ describe('Options settings helpers', () => {
     expect(options.planSiteAdditions([{ urlPattern: 'www.reddit.com' }], 'reddit.com').domains).toEqual(['reddit.com']);
   });
 
+  it('adds the visit answers to a site in the Weekly Review only when there are some', async () => {
+    const { formatHoldDetail } = await loadHooks();
+    const entry = { attempts: 14, gotThrough: 5, visitsRated: 0, visitsServed: 0 };
+    expect(formatHoldDetail(entry)).toBe('14 attempts · 5 got through');
+    expect(formatHoldDetail({ ...entry, visitsRated: 4, visitsServed: 1 }))
+      .toBe('14 attempts · 5 got through · 1 of 4 visits served you');
+  });
+
   it('suggests only common sites that are not already blocked', async () => {
     const hooks = await loadHooks();
     expect(hooks.getSiteSuggestions([{ urlPattern: 'youtube.com' }, { urlPattern: 'x.com' }]))
@@ -682,6 +690,30 @@ describe('Options settings helpers', () => {
     pendingCallbacks.shift()({ success: true, access: [] });
     expect(section.classList.contains('hidden')).toBe(true);
     expect(clearedIntervals.length).toBeGreaterThan(0);
+  });
+
+  it('sends the answer to the visit question in the shape the background reads', async () => {
+    const dom = createPopupDomHarness();
+    const banner = [];
+    const requests = [];
+    const env = createChromeMock();
+    env.chrome.runtime.sendMessage = (request) => requests.push(request);
+    env.chrome.storage.local.remove = () => {};
+    const context = await loadScriptInVm('popup/popup.js', {
+      ...createBrowserLikeGlobals(),
+      chrome: env.chrome,
+      document: {
+        ...dom.document,
+        getElementById: () => null,
+        querySelector: () => ({ after: (element) => banner.push(element) })
+      }
+    });
+
+    context.__RESISTGATE_POPUP_TEST_HOOKS__.showOutcomeTap('reddit.com');
+    banner[0].children[1].children[0].trigger('click');
+    expect(requests).toEqual([
+      { action: 'recordAnalyticsEvent', type: 'outcome_tap_response', domain: 'reddit.com', response: 'yes' }
+    ]);
   });
 
   it('says why a site could not be added from the popup', async () => {

@@ -687,6 +687,16 @@ describe('ResistGate background integration', () => {
     expect(await goalAlarm()).toBeUndefined();
   });
 
+  it('keeps the answers to whether a visit served the user', async () => {
+    await env.sendMessage({ action: 'recordBlockedVisit', urlPattern: 'reddit.com' });
+    for (const response of ['yes', 'no', 'no']) {
+      await env.sendMessage({ action: 'recordAnalyticsEvent', type: 'outcome_tap_response', domain: 'reddit.com', response });
+    }
+
+    const { report } = await env.sendMessage({ action: 'getWeeklyReport' });
+    expect(report.siteHoldRates[0]).toMatchObject({ domain: 'reddit.com', visitsRated: 3, visitsServed: 1 });
+  });
+
   it('counts one manual override as one visit that got through', async () => {
     const settings = (await env.sendMessage({ action: 'getSettings' })).settings;
     settings.blocklist = [{ id: '1', urlPattern: 'reddit.com' }];

@@ -759,7 +759,9 @@ function showOutcomeTap(domain) {
         btn.addEventListener('click', function () {
             chrome.runtime.sendMessage({
                 action: 'recordAnalyticsEvent',
-                event: { type: 'outcome_tap_response', domain: domain, response: answer.toLowerCase() }
+                type: 'outcome_tap_response',
+                domain: domain,
+                response: answer.toLowerCase()
             });
             chrome.storage.local.remove('pendingOutcomeTap');
             banner.remove();
