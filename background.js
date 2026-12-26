@@ -13,6 +13,7 @@ const COMMITMENT_ALARM = 'resistgate-commitment-expire';
 const DAILY_RESET_ALARM = 'resistgate-daily-reset';
 const BUNDLE_UNLOCK_ALARM_PREFIX = 'resistgate-bundle-unlock-';
 const SCHEDULE_ALARM = 'resistgate-schedule-edge';
+const WORK_GOAL_ALARM = 'resistgate-work-goal';
 const DAILY_COUNT_KEY = 'dailyBlockCount';
 const RESISTANCE_COUNTERS_KEY = 'resistanceCounters';
 const WORK_TIMER_KEY = 'workTimer';
@@ -204,7 +205,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
     return;
   }
 
-  if (alarm.name.startsWith(BLOCK_ALARM_PREFIX) || alarm.name.startsWith(ACCESS_ALARM_PREFIX) || alarm.name.startsWith(BUNDLE_UNLOCK_ALARM_PREFIX) || alarm.name === SCHEDULE_ALARM) {
+  if (alarm.name.startsWith(BLOCK_ALARM_PREFIX) || alarm.name.startsWith(ACCESS_ALARM_PREFIX) || alarm.name.startsWith(BUNDLE_UNLOCK_ALARM_PREFIX) || alarm.name === SCHEDULE_ALARM || alarm.name === WORK_GOAL_ALARM) {
     void queueRulesUpdate(`alarm:${alarm.name}`);
   }
 
@@ -508,6 +509,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             wt.running = true;
             wt.startedAt = Date.now();
             await saveWorkTimer(wt);
+            await queueRulesUpdate('startWorkTimer');
           }
           const effectiveMinutes = Math.floor(getEffectiveWorkMinutes(wt, Date.now()));
           sendResponse({ success: true, state: { ...wt, effectiveMinutes } });
@@ -788,6 +790,7 @@ async function updateBlockingRules(reason) {
   await syncScheduleAlarm(settings.freeExperience.schedule, now);
 
   const workTimer = await getWorkTimer();
+  await syncWorkGoalAlarm(cleanedBlocklist.value, workTimer, now);
   const rulesToAdd = buildBlockingRules(settings, cleanedBlocklist.value, cleanedAccess.value, now, workTimer);
 
   const existingRules = await chrome.declarativeNetRequest.getSessionRules();
@@ -1428,6 +1431,22 @@ async function syncBundleUnlockAlarms(blocklist, now) {
   for (const alarm of desiredAlarms) {
     await chrome.alarms.create(alarm.name, { when: alarm.when });
   }
+}
+
+// Opens a site when the running work timer reaches its goal, instead of when the timer is stopped.
+async function syncWorkGoalAlarm(blocklist, workTimer, now) {
+  const goals = blocklist
+    .map((entry) => entry.temptationBundle)
+    .filter((bundle) => bundle?.enabled === true && bundle.conditionType === 'work_timer')
+    .map((bundle) => (Number(bundle.requiredMinutes) || 60) - getEffectiveWorkMinutes(workTimer, now))
+    .filter((minutesLeft) => minutesLeft > 0);
+
+  if (!workTimer.running || goals.length === 0) {
+    await chrome.alarms.clear(WORK_GOAL_ALARM);
+    return;
+  }
+
+  await chrome.alarms.create(WORK_GOAL_ALARM, { when: Math.ceil(now + Math.min(...goals) * 60000) });
 }
 
 // Nothing else wakes the worker when a schedule opens or closes, so without this alarm the

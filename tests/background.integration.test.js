@@ -664,6 +664,29 @@ describe('ResistGate background integration', () => {
     expect(report.feedbackLine).toBe('Strict Mode was turned off more often this week.');
   });
 
+  it('opens a site when the running work timer reaches its goal', async () => {
+    const settings = (await env.sendMessage({ action: 'getSettings' })).settings;
+    settings.blocklist = [{
+      id: '1',
+      urlPattern: 'reddit.com',
+      temptationBundle: { enabled: true, conditionType: 'work_timer', requiredMinutes: 30 }
+    }];
+    await env.sendMessage({ action: 'updateSettings', settings });
+    const goalAlarm = async () => (await env.chrome.alarms.getAll())
+      .find((alarm) => alarm.name === 'resistgate-work-goal');
+    expect(await goalAlarm()).toBeUndefined();
+
+    const { state } = await env.sendMessage({ action: 'startWorkTimer' });
+    expect((await goalAlarm()).when - state.startedAt).toBeGreaterThan(29 * 60_000);
+    expect(openWithRules(env.getSessionRules(), 'https://reddit.com')).not.toBeNull();
+
+    env.storageData.workTimer.startedAt -= 30 * 60_000;
+    await env.triggerAlarm(await goalAlarm());
+    await env.sendMessage({ action: 'getWelcomeState' });
+    expect(openWithRules(env.getSessionRules(), 'https://reddit.com')).toBeNull();
+    expect(await goalAlarm()).toBeUndefined();
+  });
+
   it('counts one manual override as one visit that got through', async () => {
     const settings = (await env.sendMessage({ action: 'getSettings' })).settings;
     settings.blocklist = [{ id: '1', urlPattern: 'reddit.com' }];
