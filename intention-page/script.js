@@ -33,6 +33,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   continueButton.addEventListener('click', handleContinueToChallenge);
   closeButton.addEventListener('click', leavePage);
+  document.getElementById('remind-later-btn').addEventListener('click', remindLater);
   backButton.addEventListener('click', function () {
     setActivePanel('pause');
   });
@@ -380,6 +381,24 @@ function leavePage() {
   }, finish);
 }
 
+function remindLater() {
+  const button = document.getElementById('remind-later-btn');
+  button.disabled = true;
+  chrome.runtime.sendMessage({ action: 'scheduleGateReminder', originalUrl: getDestinationUrl() }, function (response) {
+    if (!(response && response.success)) {
+      button.disabled = false;
+      const errorEl = document.getElementById('pause-error');
+      errorEl.textContent = response?.error || 'ResistGate could not set a reminder. Try again.';
+      errorEl.classList.remove('hidden');
+      return;
+    }
+
+    // The background already recorded this as a resisted visit.
+    announce('Reminder set. This site will reopen in 10 minutes.');
+    goBack();
+  });
+}
+
 function goBack() {
   if (window.history && window.history.length > 1) {
     window.history.back();
@@ -529,6 +548,7 @@ function stopBreathingCountdown() {
 if (typeof globalThis !== 'undefined') {
   globalThis.__RESISTGATE_INTENTION_TEST_HOOKS__ = {
     leavePage,
+    remindLater,
     getSafeTargetUrl,
     isIntentionPageEnabled,
     isProBehavioralFrictionActive,

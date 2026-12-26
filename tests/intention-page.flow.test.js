@@ -220,6 +220,27 @@ describe('Intention page pause layer', () => {
     expect(elements['continue-to-challenge'].disabled).toBe(false);
   });
 
+  it('sets a reminder for the opened link and leaves', async () => {
+    const messages = [];
+    let left = 0;
+    const { context } = await loadIntentionPage({
+      window: { history: { length: 2, back: () => { left += 1; } } },
+      chromeRuntime: {
+        sendMessage: (request, callback) => {
+          messages.push(request);
+          callback({ success: true });
+        }
+      }
+    });
+    const hooks = context.__RESISTGATE_INTENTION_TEST_HOOKS__;
+    hooks.__setOriginalUrlForTest('https://reddit.com');
+    hooks.__setLinkForTest('https://www.reddit.com/r/chess/');
+    hooks.remindLater();
+
+    expect(messages).toEqual([{ action: 'scheduleGateReminder', originalUrl: 'https://www.reddit.com/r/chess/' }]);
+    expect(left).toBe(1);
+  });
+
   it('refuses text that is pasted, dropped or autocorrected into the challenge', async () => {
     const { context, elements } = await loadIntentionPage();
     context.document.listeners.DOMContentLoaded();
