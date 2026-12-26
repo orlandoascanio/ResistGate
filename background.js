@@ -2603,7 +2603,7 @@ function getWeeklyFeedbackLine({ trendVsLastWeek, currentOverrides, previousOver
     return 'Solid control. Keep it.';
   }
   if (delta < 0) {
-    return 'Overrides went up this week.';
+    return 'Strict Mode was turned off more often this week.';
   }
 
   return 'Strong consistency. You protected your time.';

@@ -644,6 +644,16 @@ describe('ResistGate background integration', () => {
     expect(report.peakUrgeWindow.endHour).toBeGreaterThanOrEqual(16);
   });
 
+  it('blames Strict Mode, not overrides, when only Strict Mode was turned off', async () => {
+    env.storageData.analytics = {
+      events: [{ type: 'manual_disable', timestamp: Date.now() - 1000, domain: 'settings' }]
+    };
+
+    const { report } = await env.sendMessage({ action: 'getWeeklyReport' });
+    expect(report.overridesThisWeek).toBe(0);
+    expect(report.feedbackLine).toBe('Strict Mode was turned off more often this week.');
+  });
+
   it('counts one manual override as one visit that got through', async () => {
     const settings = (await env.sendMessage({ action: 'getSettings' })).settings;
     settings.blocklist = [{ id: '1', urlPattern: 'reddit.com' }];
