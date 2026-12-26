@@ -1733,8 +1733,7 @@ function importSettingsFile(file) {
       title: 'Replace your settings with this backup?',
       body: `Backup from ${formatBackupDate(parsed.exportedAt)} with ${parsed.siteCount} blocked ` +
         `site${parsed.siteCount === 1 ? '' : 's'}. Your current ${currentCount} ` +
-        `site${currentCount === 1 ? '' : 's'} and settings will be replaced. ` +
-        'Pro settings only apply on a browser with Pro.',
+        `site${currentCount === 1 ? '' : 's'} and settings will be replaced.`,
       confirmLabel: 'Replace settings',
       onConfirm: function () {
         withLatestSettings(function (current) {
