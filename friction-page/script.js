@@ -9,6 +9,7 @@ let breathingAnimationInterval = null;
 let breathingPhaseInterval = null;
 let breathingPhaseTimeout = null;
 let currentOriginalUrl = null;
+let currentLink = null;
 let skipIntentionPage = false;
 let skipBlockedVisitRecord = false;
 let currentSettings = null;
@@ -168,6 +169,7 @@ const PRODUCTIVITY_TEXTS = [
 document.addEventListener('DOMContentLoaded', function () {
   const urlParams = new URLSearchParams(window.location.search);
   currentOriginalUrl = urlParams.get('originalUrl');
+  currentLink = (window.location.hash || '').slice(1);
   skipIntentionPage = urlParams.get('skipIntention') === '1';
   skipBlockedVisitRecord = urlParams.get('skipRecord') === '1';
 
@@ -463,7 +465,7 @@ function setRemindButtonsDisabled(disabled) {
 }
 
 function handleRemindLater() {
-  const safeTargetUrl = getSafeTargetUrl(currentOriginalUrl);
+  const safeTargetUrl = getDestinationUrl();
   if (!safeTargetUrl) {
     showPageError('This destination cannot be reopened later.');
     return;
@@ -1727,7 +1729,7 @@ function renderSuccessState({ targetUrl, domain, duration, timeSpent, bonusMinut
   }
 
   const continueLink = document.getElementById('continue-to-site');
-  continueLink.href = targetUrl;
+  continueLink.href = getDestinationUrl() || targetUrl;
   continueLink.classList.remove('hidden');
   document.getElementById('close-tab-btn').classList.add('hidden');
   document.getElementById('never-mind-btn').classList.remove('hidden');
@@ -1895,6 +1897,20 @@ function startAccessCountdown(targetElement, expiresAt, onExpire) {
 
   render();
   accessCountdownInterval = setInterval(render, 1000);
+}
+
+// The blocking rule puts the address that was opened after the #. Only trust it for the
+// blocked site itself, and fall back to the site's front page.
+function getDestinationUrl() {
+  const siteUrl = getSafeTargetUrl(currentOriginalUrl);
+  const linkUrl = getSafeTargetUrl(currentLink);
+  if (!siteUrl || !linkUrl) {
+    return siteUrl;
+  }
+
+  const site = new URL(siteUrl).hostname;
+  const host = new URL(linkUrl).hostname;
+  return host === site || host.endsWith(`.${site}`) ? linkUrl : siteUrl;
 }
 
 function getSafeTargetUrl(originalUrl) {

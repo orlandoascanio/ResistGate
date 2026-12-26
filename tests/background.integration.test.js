@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { createChromeMock, loadScriptInVm } from './helpers/vm-env.js';
+import { createChromeMock, loadScriptInVm, openWithRules } from './helpers/vm-env.js';
 
 describe('ResistGate background integration', () => {
   let env;
@@ -319,9 +319,7 @@ describe('ResistGate background integration', () => {
 
     await env.sendMessage({ action: 'activateCommitmentMode', durationHours: 1 });
     expect((await save((next) => { next.blocklist.push({ id: '3', urlPattern: 'tiktok.com' }); })).success).toBe(true);
-    expect((await env.chrome.declarativeNetRequest.getSessionRules()).some((rule) => (
-      rule.condition.urlFilter.includes('tiktok.com')
-    ))).toBe(true);
+    expect(openWithRules(env.getSessionRules(), 'https://tiktok.com')).toContain('commitment-page');
 
     const refused = [
       (next) => { next.blocklist = [{ id: '4', urlPattern: 'netflix.com' }]; },
@@ -502,8 +500,8 @@ describe('ResistGate background integration', () => {
     expect(alarms.some((alarm) => alarm.name === 'resistgate-access-expire-youtube.com')).toBe(true);
 
     const rules = env.getSessionRules();
-    expect(rules.some((rule) => rule.condition.urlFilter === '||reddit.com^')).toBe(true);
-    expect(rules.some((rule) => rule.condition.urlFilter === '||youtube.com^')).toBe(false);
+    expect(openWithRules(rules, 'https://reddit.com')).not.toBeNull();
+    expect(openWithRules(rules, 'https://youtube.com')).toBeNull();
   });
 
   it('rejects invalid, missing, and removed active-access grants without touching other domains', async () => {
@@ -577,9 +575,7 @@ describe('ResistGate background integration', () => {
     expect(response.success).toBe(false);
     expect(response.error).toContain('Unable to re-block');
     expect(env.storageData.temporaryAccess['reddit.com']).toEqual(originalGrant);
-    expect(env.getSessionRules().some(
-      (rule) => rule.condition.urlFilter === '||reddit.com^'
-    )).toBe(false);
+    expect(openWithRules(env.getSessionRules(), 'https://reddit.com')).toBeNull();
     expect((await env.chrome.alarms.getAll()).some(
       (alarm) => alarm.name === 'resistgate-access-expire-reddit.com'
     )).toBe(true);
@@ -733,8 +729,8 @@ describe('ResistGate background integration', () => {
     await env.sendMessage({ action: 'activateCommitmentMode', durationHours: 1 });
 
     const rules = env.getSessionRules();
-    expect(rules.map((rule) => rule.condition.urlFilter)).toEqual(['||reddit.com^', '||youtube.com^']);
-    expect(rules.every((rule) => rule.action.redirect.url.includes('commitment-page/index.html'))).toBe(true);
+    expect(openWithRules(rules, 'https://reddit.com')).toContain('commitment-page/index.html');
+    expect(openWithRules(rules, 'https://youtube.com')).toContain('commitment-page/index.html');
     expect((await env.sendMessage({ action: 'getActiveTemporaryAccess' })).access).toEqual([]);
   });
 

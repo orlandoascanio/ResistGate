@@ -23,6 +23,8 @@ const GATE_REMINDER_ALARM_PREFIX = 'resistgate-gate-reminder-';
 const GATE_REMINDER_DELAY_MINUTES = 10;
 const MAX_GATE_OUTCOMES = 100;
 const GATE_STREAK_WINDOW = 5;
+const MAX_LINK_RULES = 1000;
+const MAX_LINK_RULE_DOMAIN_LENGTH = 60;
 const MAX_ANALYTICS_EVENTS = 3000;
 // Install, update, uninstall, and feedback pages live on the website, never inside the extension.
 // Use the final www URLs: the apex domain and the /en/ prefix both answer with a redirect.
@@ -633,7 +635,7 @@ async function getWelcomeState() {
   const settings = await getSettings();
   const rules = await chrome.declarativeNetRequest.getSessionRules();
   const activeDomains = settings.blocklist
-    .filter((entry) => rules.some((rule) => rule.condition.urlFilter === `||${entry.urlPattern}^`))
+    .filter((entry) => rules.some((rule) => getRuleDomain(rule) === entry.urlPattern))
     .map((entry) => entry.urlPattern);
   return { settings, activeDomains };
 }
@@ -843,25 +845,36 @@ function buildBlockingRules(settings, blocklist, temporaryAccess, now, workTimer
         ? 'intention-page/index.html'
         : 'friction-page/index.html';
 
+    const gateUrl = `${chrome.runtime.getURL(redirectPage)}?originalUrl=` +
+      encodeURIComponent(`https://${domain}`);
+    // Chrome refuses the whole update if one regex is too large or there are too many of them.
+    const keepsLink = domain.length <= MAX_LINK_RULE_DOMAIN_LENGTH && rules.length < MAX_LINK_RULES;
+
     rules.push({
       id: ruleId++,
       priority: 1,
       action: {
         type: 'redirect',
-        redirect: {
-          url:
-            `${chrome.runtime.getURL(redirectPage)}?originalUrl=` +
-            encodeURIComponent(`https://${domain}`)
-        }
+        redirect: keepsLink ? { regexSubstitution: `${gateUrl}#\\0` } : { url: gateUrl }
       },
       condition: {
-        urlFilter: `||${domain}^`,
+        ...(keepsLink ? { regexFilter: getDomainRegex(domain) } : { urlFilter: `||${domain}^` }),
         resourceTypes: ['main_frame']
       }
     });
   }
 
   return rules;
+}
+
+// Same reach as `||domain^`, but matches the whole address so the gate can hand it back.
+function getDomainRegex(domain) {
+  return `^https?://(?:[^/?#]*[.@])?${domain.replace(/\./g, '\\.')}(?:[:/?#].*)?$`;
+}
+
+function getRuleDomain(rule) {
+  const { url, regexSubstitution } = rule.action.redirect;
+  return new URL(url || regexSubstitution).searchParams.get('originalUrl').replace('https://', '');
 }
 
 async function grantTemporaryAccess(urlPattern, durationMinutes, timeSpentOnChallenge = 0, meta = {}) {
@@ -2645,6 +2658,7 @@ if (typeof globalThis !== 'undefined') {
     sanitizeAnalytics,
     sanitizeBlocklist,
     buildBlockingRules,
+    getRuleDomain,
     normalizeDomain,
     isWithinSimpleSchedule,
     applyStrictModeUpdate,

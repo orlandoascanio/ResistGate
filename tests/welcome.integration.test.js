@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createChromeMock, loadScriptInVm } from './helpers/vm-env.js';
+import { createChromeMock, loadScriptInVm, openWithRules } from './helpers/vm-env.js';
 
 const trustedSender = { url: 'https://www.orlandoascanio.com/resistgate/installed' };
 
@@ -53,7 +53,7 @@ describe('Welcome setup and website bridge', () => {
     expect(result.settings.challengeTypes.typing).toMatchObject({ difficulty: 2, level: 'moderate' });
     expect(result.activeDomains).toEqual(['reddit.com']);
     const rules = await env.chrome.declarativeNetRequest.getSessionRules();
-    expect(rules[0].action.redirect.url).toContain('intention-page/index.html');
+    expect(rules[0].action.redirect.regexSubstitution).toContain('intention-page/index.html');
   });
 
   it('keeps www.com as a valid domain instead of stripping it into an empty blocklist', async () => {

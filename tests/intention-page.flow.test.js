@@ -134,6 +134,21 @@ describe('Intention page pause layer', () => {
     expect(goalFor('https://mail.google.com')).toBe('Answer one email.');
   });
 
+  it('returns to the opened link only when it belongs to the blocked site', async () => {
+    const { context } = await loadIntentionPage();
+    const hooks = context.__RESISTGATE_INTENTION_TEST_HOOKS__;
+    hooks.__setOriginalUrlForTest('https://reddit.com');
+    const destinationFor = (link) => {
+      hooks.__setLinkForTest(link);
+      return hooks.getDestinationUrl();
+    };
+
+    expect(destinationFor('https://www.reddit.com/r/chess/?sort=new#top')).toBe('https://www.reddit.com/r/chess/?sort=new#top');
+    for (const link of ['', 'pause-panel', 'https://notreddit.com/', 'https://reddit.com.example.com/', 'javascript:alert(1)']) {
+      expect(destinationFor(link)).toBe('https://reddit.com/');
+    }
+  });
+
   it('refuses text that is pasted, dropped or autocorrected into the challenge', async () => {
     const { context, elements } = await loadIntentionPage();
     context.document.listeners.DOMContentLoaded();

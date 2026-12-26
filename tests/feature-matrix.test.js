@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createChromeMock, loadScriptInVm } from './helpers/vm-env.js';
+import { createChromeMock, loadScriptInVm, openWithRules } from './helpers/vm-env.js';
 
 function clone(value) {
   return JSON.parse(JSON.stringify(value));
@@ -48,7 +48,32 @@ describe('Feature Matrix Coverage', () => {
       );
 
       expect(rules).toHaveLength(1);
-      expect(rules[0].condition.urlFilter).toContain('youtube.com');
+      expect(openWithRules(rules, 'https://youtube.com')).not.toBeNull();
+      expect(openWithRules(rules, 'https://reddit.com')).toBeNull();
+    });
+
+    it('hands the gate the exact address that was opened', () => {
+      const settings = hooks.sanitizeSettings({});
+      const longDomain = `${'long-name.'.repeat(8)}com`;
+      const rules = hooks.buildBlockingRules(
+        settings,
+        ['reddit.com', longDomain].map((urlPattern) => ({ urlPattern })),
+        {},
+        Date.now(),
+        {}
+      );
+
+      const link = 'https://www.reddit.com/r/chess/?sort=new&t=day#top';
+      expect(openWithRules(rules, link)).toMatch(/\?originalUrl=https%3A%2F%2Freddit\.com#/);
+      expect(openWithRules(rules, link).split(/#(.*)/)[1]).toBe(link);
+      expect(openWithRules(rules, 'http://reddit.com:8080')).not.toBeNull();
+
+      expect(openWithRules(rules, 'https://notreddit.com/')).toBeNull();
+      expect(openWithRules(rules, 'https://reddit.com.example.com/')).toBeNull();
+      expect(openWithRules(rules, 'https://example.com/?next=https://reddit.com/')).toBeNull();
+
+      expect(rules[1].condition).toMatchObject({ urlFilter: `||${longDomain}^` });
+      expect(hooks.getRuleDomain(rules[1])).toBe(longDomain);
     });
   });
 
@@ -755,8 +780,8 @@ describe('Feature Matrix Coverage', () => {
         {}
       );
 
-      expect(rules[0].action.redirect.url).toContain('intention-page/index.html');
-      expect(rules[0].action.redirect.url).toContain('originalUrl=');
+      expect(rules[0].action.redirect.regexSubstitution).toContain('intention-page/index.html');
+      expect(rules[0].action.redirect.regexSubstitution).toContain('originalUrl=');
     });
 
     it('keeps blocked sites on the challenge page when intention page is disabled', () => {
@@ -772,8 +797,8 @@ describe('Feature Matrix Coverage', () => {
         {}
       );
 
-      expect(rules[0].action.redirect.url).toContain('friction-page/index.html');
-      expect(rules[0].action.redirect.url).not.toContain('intention-page/index.html');
+      expect(rules[0].action.redirect.regexSubstitution).toContain('friction-page/index.html');
+      expect(rules[0].action.redirect.regexSubstitution).not.toContain('intention-page/index.html');
     });
 
     it('keeps commitment mode ahead of the intention page route', () => {
@@ -798,8 +823,8 @@ describe('Feature Matrix Coverage', () => {
         {}
       );
 
-      expect(rules[0].action.redirect.url).toContain('commitment-page/index.html');
-      expect(rules[0].action.redirect.url).not.toContain('intention-page/index.html');
+      expect(rules[0].action.redirect.regexSubstitution).toContain('commitment-page/index.html');
+      expect(rules[0].action.redirect.regexSubstitution).not.toContain('intention-page/index.html');
     });
 
     it('saves per-site personal goals alongside behavioral friction settings', async () => {

@@ -278,3 +278,21 @@ export async function loadScriptInVm(relativeScriptPath, globals = {}) {
   await new Promise((resolve) => setTimeout(resolve, 0));
   return context;
 }
+
+// Where Chrome would send a tab that opens `url` under these rules, or null if it isn't blocked.
+export function openWithRules(rules, url) {
+  const { href, hostname } = new URL(url);
+  for (const { action, condition } of rules) {
+    if (condition.regexFilter) {
+      if (new RegExp(condition.regexFilter, 'i').test(href)) {
+        return action.redirect.regexSubstitution.replace('\\0', () => href);
+      }
+    } else {
+      const domain = condition.urlFilter.slice(2, -1);
+      if (hostname === domain || hostname.endsWith(`.${domain}`)) {
+        return action.redirect.url;
+      }
+    }
+  }
+  return null;
+}

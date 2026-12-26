@@ -793,7 +793,7 @@ describe('Friction page flow logic', () => {
   });
 });
 
-function createPageHarness({ search = '?originalUrl=https%3A%2F%2Fwww.reddit.com%2Fr%2Fall', responders = {}, historyLength = 3 } = {}) {
+function createPageHarness({ search = '?originalUrl=https%3A%2F%2Fwww.reddit.com%2Fr%2Fall', hash = '', responders = {}, historyLength = 3 } = {}) {
   const elements = {};
   const listeners = {};
   const messages = [];
@@ -868,7 +868,7 @@ function createPageHarness({ search = '?originalUrl=https%3A%2F%2Fwww.reddit.com
   };
 
   const window = {
-    location: { search },
+    location: { search, hash },
     history: {
       length: historyLength,
       go: (steps) => historyCalls.push(['go', steps]),
@@ -1080,6 +1080,22 @@ describe('Friction page interactions', () => {
     expect(page.historyCalls).toHaveLength(0);
     expect(page.get('success-error').textContent).toContain('Unable to re-block');
     expect(page.get('never-mind-btn').disabled).toBe(false);
+  });
+
+  it('reminds about the link that was opened, not the front page', async () => {
+    const page = createPageHarness({
+      search: '?originalUrl=https%3A%2F%2Freddit.com',
+      hash: '#https://www.reddit.com/r/chess/?sort=new'
+    });
+    const hooks = await page.load();
+    page.fireDomReady();
+
+    hooks.handleRemindLater();
+
+    expect(page.messages).toContainEqual({
+      action: 'scheduleGateReminder',
+      originalUrl: 'https://www.reddit.com/r/chess/?sort=new'
+    });
   });
 
   it('sets a reminder and leaves without recording the exit twice', async () => {
