@@ -41,7 +41,8 @@ ResistGate is a Manifest V3 Chrome extension with no bundler. Every script runs 
    - `commitment-page/index.html` when Commitment Mode is active.
    - `intention-page/index.html` when the Intention Page is enabled.
    - `friction-page/index.html` otherwise.
-4. Redirects pass the destination as `originalUrl`.
+4. Redirects pass the blocked domain as `originalUrl` and the exact address that was opened after the `#`. Domains over
+   60 characters, and sites past the first 1,000, get a plain `urlFilter` rule without the address (Chrome's regex limits).
 5. Temporary access, access conditions, schedule windows, and work timer state all affect whether a DNR rule is written.
 
 ### Storage Keys
@@ -101,7 +102,7 @@ use the `www` host without `/en/` (the other forms redirect). The full list is i
 | `recordAnalyticsEvent` | Log selected local analytics events |
 | `getSettings` | Return sanitized settings |
 | `getManualOverrideStatus` | Return manual override delay/lock state |
-| `updateSettings` | Sanitize, enforce Strict/Commitment locks, save, refresh rules |
+| `updateSettings` | Sanitize, enforce Strict/Commitment locks (a save that only adds sites is allowed), save, refresh rules |
 | `getAnalyticsDashboard` | Return 7-day analytics dashboard |
 | `getWeeklyReport` | Return weekly Focus Score report, hour-of-day urge histogram, per-site hold rates, and one applyable recommendation |
 | `activateCommitmentMode` | Start 1-24h lockout |
@@ -159,11 +160,11 @@ Tests run in Node.js through Vitest and `tests/helpers/vm-env.js`. Scripts expos
 | `intention-page/script.js` | `__RESISTGATE_INTENTION_TEST_HOOKS__` |
 | `commitment-page/script.js` | `__RESISTGATE_COMMITMENT_TEST_HOOKS__` |
 
-Current verified state on 2026-10-04:
+Current verified state on 2026-12-26:
 
-- `npm test`: 7 files, 232 tests passing.
+- `npm test`: 7 files, 268 tests passing.
 - `npm run test:coverage`: passing.
-- `background.js`: 92.62% lines/statements, 82.51% branches, 99% functions.
+- `background.js`: 93.15% lines/statements, 84.26% branches, 99% functions.
 
 The background suites load `background.js` with a recording `fetch` that throws. Any new network call fails the
 "makes no network requests" test, which is deliberate: if one is ever needed, it is a product decision, not a detail.
