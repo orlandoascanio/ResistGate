@@ -644,6 +644,26 @@ describe('ResistGate background integration', () => {
     expect(report.peakUrgeWindow.endHour).toBeGreaterThanOrEqual(16);
   });
 
+  it('counts one manual override as one visit that got through', async () => {
+    const settings = (await env.sendMessage({ action: 'getSettings' })).settings;
+    settings.blocklist = [{ id: '1', urlPattern: 'reddit.com' }];
+    settings.proFeatures.behavioralFriction.enabled = false;
+    await env.sendMessage({ action: 'updateSettings', settings });
+
+    await env.sendMessage({ action: 'recordBlockedVisit', urlPattern: 'reddit.com' });
+    await env.sendMessage({ action: 'recordBlockedVisit', urlPattern: 'reddit.com' });
+    const granted = await env.sendMessage({
+      action: 'grantTemporaryAccess',
+      urlPattern: 'reddit.com',
+      duration: 5,
+      meta: { method: 'manualOverride', waitedSeconds: 60 }
+    });
+    expect(granted.success).toBe(true);
+
+    const { report } = await env.sendMessage({ action: 'getWeeklyReport' });
+    expect(report.siteHoldRates[0]).toMatchObject({ attempts: 2, gotThrough: 1, held: 1 });
+  });
+
   it('never recommends turning a schedule on, which would narrow blocking to that window', () => {
     const peakUrgeWindow = { startHour: 20, endHour: 23, count: 12, share: 60 };
     const siteHoldRates = [{ domain: 'youtube.com', attempts: 12, gotThrough: 0, held: 12, holdRate: 1 }];

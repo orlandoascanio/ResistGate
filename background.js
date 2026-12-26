@@ -2555,10 +2555,12 @@ function buildWeekSummary(events, startMs, endMs) {
   }
 
   // "Got through" is every gate crossing, however it was earned — an override
-  // and a completed challenge both end with the site open.
+  // and a completed challenge both end with the site open. An override is logged as both
+  // event types, so its grant is skipped here.
   const throughByDomain = new Map();
   for (const event of windowEvents) {
-    if (event.type !== 'override_triggered' && event.type !== 'access_granted') {
+    const isChallengeGrant = event.type === 'access_granted' && event.method !== 'manualOverride';
+    if (event.type !== 'override_triggered' && !isChallengeGrant) {
       continue;
     }
     const domain = normalizeDomain(event.domain) || 'unknown.com';
